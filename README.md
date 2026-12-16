@@ -3,11 +3,17 @@
 
 Detect. Explain. Verify. Release.
 
-Local, single-user Python reliability dashboard for the GeeksforGeeks Build with Codex One-Month Challenge. Import a small public GitHub repository for Ruff quality analysis or use the two synthetic examples to exercise the full three-tool pipeline. Public release decisions remain INCOMPLETE because security and dependency checks are fixture-only.
+[DevGuard X](https://github.com/Vineet375/DevGuard-X) is a local, single-user Python reliability dashboard for the GeeksforGeeks Build with Codex One-Month Challenge.
+
+### Project goal
+DevGuard X helps software developers identify security vulnerabilities, code-quality problems and dependency risks before releasing their applications.
+
+### Current coverage
+Import a small public GitHub repository for Ruff quality analysis or use the two synthetic examples to exercise the full three-tool pipeline. Public release decisions remain INCOMPLETE because security and dependency checks are fixture-only.
 
 ## Windows quick start
 
-PowerShell from the project root. The current workspace already has dependencies installed. For a fresh checkout run these once.
+From the project root, run these commands once in PowerShell with Python 3.13 and Node.js 24 installed.
 
 ```powershell
 python -m venv .venv
