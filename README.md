@@ -5,10 +5,12 @@ Detect. Explain. Verify. Release.
 
 [DevGuard X](https://github.com/Vineet375/DevGuard-X) is a local, single-user Python reliability dashboard for the GeeksforGeeks Build with Codex One-Month Challenge.
 
-### Project goal
+## Project goal
+
 DevGuard X helps software developers identify security vulnerabilities, code-quality problems and dependency risks before releasing their applications.
 
-### Current coverage
+## Current coverage
+
 Import a small public GitHub repository for Ruff quality analysis or use the two synthetic examples to exercise the full three-tool pipeline. Public release decisions remain INCOMPLETE because security and dependency checks are fixture-only.
 
 ## Windows quick start
@@ -54,6 +56,8 @@ npm.cmd --prefix frontend run build
 npm.cmd --prefix frontend run e2e
 ```
 
-Playwright needs local Chrome and both ports free. It starts disposable test servers. To require advisory coverage set `$env:REQUIRE_AUDIT='1'` before pytest. For the opt-in live quality smoke test run `.\.venv\Scripts\python.exe scripts\smoke.py`. The container alternative `docker compose up --build` maps the same loopback ports and uses a separate volume. Docker and hosted CI need independent verification.
+Playwright needs local Chrome and both ports free. It starts disposable test servers. To require advisory coverage set `$env:REQUIRE_AUDIT='1'` before pytest. For the opt-in live quality smoke test run `.\.venv\Scripts\python.exe scripts\smoke.py`. The container alternative `docker compose up --build` maps the same loopback ports and uses a separate volume. Docker remains unverified.
+
+[GitHub Actions](https://github.com/Vineet375/DevGuard-X/actions/workflows/verify.yml) runs backend tests, frontend tests, a production build and a Chromium browser workflow on pushes and pull requests. See [publication evidence](evidence/07-ship/README.md) and the [Git workflow](AGENTS.md#github-version-control-and-continuous-delivery).
 
 See [architecture](docs/architecture.md), [threat model](docs/threat-model.md), [roadmap](docs/implementation-roadmap.md) and [evidence](evidence/README.md). No passing assessment guarantees safety.
