@@ -24,3 +24,12 @@ Pre-change checks passed with 28 backend tests, three Vitest tests, TypeScript, 
 | Parsed YAML for Render, Compose and CI plus frontend/vercel.json | Parsed successfully. This does not verify a provider deployment |
 
 No local Docker executable or live PostgreSQL test service was available. The GitHub workflow includes a disposable PostgreSQL container and the actual backend image for integration testing. Supabase access, Render provisioning and production end-to-end connectivity have not been verified. No provider credentials were supplied or committed.
+
+## Publication and hosted verification
+
+Published [31bbd69](https://github.com/Vineet375/DevGuard-X/commit/31bbd69be6813b72a4b1333e7a075e6df3e14ec5) on main with a normal push. Local and remote SHA matched. A staged review covered 92 files, including the credential-free templates, test-only values, runtime-generated CI database password, ignore probes and original fixture hashes.
+
+- [Verify run 49846343182](https://github.com/Vineet375/DevGuard-X/actions/runs/49846343182) completed successfully. Both browser workflows passed on Ubuntu.
+- The [container job](https://github.com/Vineet375/DevGuard-X/actions/runs/49846343182/job/153593266707) built the backend Dockerfile, ran all three scanner version commands and launched the API on port 18000 against disposable PostgreSQL 17. It checked fixture scanning, separate session counts, restart persistence and absence of tables in the public schema. This runner used loopback PostgreSQL. Supabase pooling, TLS and credentials still need a live check.
+- The Vercel commit status reported deployment success. During rollout the previous bundle still served the root and returned 404 for nested pages. After rollout a fresh Chrome session visited [the root](https://devguard-x.vercel.app), [repositories](https://devguard-x.vercel.app/repositories) and [settings](https://devguard-x.vercel.app/settings). Each returned 200 with /assets/index-B4jQUvqX.js, no page exceptions and no requests to localhost or 127.0.0.1.
+- The live UI displayed “API not configured” with instructions to set VITE_API_BASE_URL. The dashboard awaits the Render HTTPS origin and a new Vercel Production build. Follow the [connection guide](../../docs/deployment.md).
