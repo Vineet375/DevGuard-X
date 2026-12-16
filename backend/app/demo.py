@@ -1,0 +1,80 @@
+"""Guardrails for the single-worker, anonymous, fixture-only service."""
+
+import hashlib
+import re
+import time
+from collections import deque
+from datetime import UTC, datetime, timedelta
+from threading import Lock
+
+from fastapi import HTTPException
+from sqlalchemy import delete, func, select
+
+from . import core
+from .models import Repository, Scan
+
+
+class Budget:
+    def __init__(self, limit):
+        self.limit = limit
+        self.events = deque()
+        self.lock = Lock()
+
+    def allow(self):
+        with self.lock:
+            now = time.monotonic()
+            while self.events and self.events[0] <= now - 60:
+                self.events.popleft()
+            if len(self.events) >= self.limit:
+                return False
+            self.events.append(now)
+            return True
+
+
+requests = Budget(300)
+health_checks = Budget(120)
+scans = Budget(8)
+imports = Budget(20)
+
+
+def visitor(request):
+    key = request.headers.get("X-DevGuard-Session", "")
+    if not re.fullmatch("[0-9a-f]{64}", key):
+        raise HTTPException(401, "Open the public demo in a browser to start a session.")
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+def visible(db, model):
+    # Every public read is rooted in the current visitor's fixture repositories.
+    query = select(model)
+    if not core.DEMO:
+        return query
+    scope = (
+        (Repository.visitor == db.info["visitor"])
+        & Repository.demo.in_(("seeded", "improved"))
+        & Repository.url.is_(None)
+    )
+    if model is Repository:
+        return query.where(scope)
+    return query.where(model.repo_id.in_(select(Repository.id).where(scope)))
+
+
+def prepare_import(db):
+    if not imports.allow():
+        raise HTTPException(429, "Demo is busy. Retry in a minute.")
+    cutoff = (datetime.now(UTC) - timedelta(days=1)).isoformat()
+    active = select(Scan.repo_id).where(Scan.finished.is_(None))
+    db.execute(
+        delete(Repository).where(Repository.created < cutoff, Repository.id.not_in(active))
+    )
+    if db.scalar(select(func.count(Repository.id))) >= 200:
+        raise HTTPException(429, "Demo storage is at capacity. Try again later.")
+
+
+def budget_scan(db, repo):
+    if not repo.demo or repo.url or repo.demo not in {"seeded", "improved"}:
+        raise HTTPException(403, "Only bundled examples are available.")
+    if db.scalar(select(func.count(Scan.id)).where(Scan.repo_id == repo.id)) >= 5:
+        raise HTTPException(429, "The demo allows five scans per example in this session.")
+    if not scans.allow():
+        raise HTTPException(429, "Demo scan limit reached. Retry in a minute.")

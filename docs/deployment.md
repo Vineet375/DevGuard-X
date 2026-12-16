@@ -1,0 +1,46 @@
+# Restricted cloud demo
+
+The Vercel frontend and Render API are separate deployments. A browser on the public site must reach a public HTTPS API. A loopback address targets the visitor's machine. Vite has no API proxy. The frontend reads a public origin at build time, adds /api for requests and uses /docs for the API reference.
+
+The following steps prepare one public, fixture-only demonstration instance. They do not grant access to local repository history. Never expose the local API through a tunnel.
+
+## 1. Supabase
+
+1. Create a dedicated PostgreSQL project. Keep the Data API disabled if unused. Keep the `devguard_demo` and `devguard_local` schemas out of the exposed schemas list. Do not grant API roles access. See [Supabase Data API security](https://supabase.com/docs/guides/api/securing-your-api).
+2. For least privilege, create a dedicated login with a generated password using a secure administration tool. As database owner, precreate the schema owned by that role using `CREATE SCHEMA devguard_demo AUTHORIZATION devguard_app;` if the role is named devguard_app. It needs database CONNECT and schema ownership for initialization, with no access to unrelated tables. Do not use a frontend key, service-role API key or project HTTP URL as a database password.
+3. Choose **Connect → Session pooler**. Copy the PostgreSQL URI for port 5432, preserving the pooler hostname, database and project suffix in the username. For a dedicated login replace the username portion before the project suffix with the login role. Supply its URL-encoded password privately. Include `?sslmode=require` or use stronger certificate verification with a configured trust root. The application accepts only sslmode as a URL option. The [session pooler](https://supabase.com/docs/guides/database/connecting-to-postgres) supports IPv4. Avoid the transaction pooler for this configuration.
+4. Put the URI only in Render's secret DATABASE_URL field. Never paste credentials into an issue, repository, Vercel frontend variable or build output.
+
+## 2. Render
+
+1. In Render choose **New → Blueprint**. Connect [Vineet375/DevGuard-X](https://github.com/Vineet375/DevGuard-X), branch main, using [render.yaml](../render.yaml) at the repository root. Confirm the free web service plan is available. For a manual service use Docker, root context `.`, Dockerfile `backend/Dockerfile`, no command override and health path `/api/health`. The image installs backend/requirements.txt, checks the three executable entry points and runs `python -m app` from the backend directory as a non-root user.
+2. Confirm these settings before deploying.
+
+| Name | Where and value |
+| --- | --- |
+| DEVGUARD_MODE | Render, `demo` |
+| CORS_ORIGINS | Render, `https://devguard-x.vercel.app` with no path or wildcard |
+| DATABASE_URL | Render secret, the Supabase session pooler URI |
+| PORT, RENDER, RENDER_EXTERNAL_HOSTNAME | Supplied by Render. Keep the assigned onrender.com hostname. |
+| VITE_API_BASE_URL | Vercel Production only, the final HTTPS service origin |
+
+3. Use one instance and one worker. Keep the default onrender.com domain. The service trusts its Render hostname, with its HTTPS origin allowed for the API docs. The [Render host for HTTP health checks](https://render.com/docs/health-checks) can change with custom domains. Those need a separate host review. Do not add API keys for AI.
+4. Deploy. Copy the actual URL assigned by Render. Visit its /api/health and confirm HTTP 200, status ok, mode demo and ai false. Health runs a database query. Startup refuses Render local mode, a missing DATABASE_URL or incompatible required columns. Check the database role, session pooler and schema privileges if initialization fails. No connection string should appear in responses.
+5. Free instances can sleep after inactivity. Wait for a cold start and retry before diagnosing a failed connection. The filesystem is ephemeral. Read [Render web services](https://render.com/docs/web-services), [Blueprint fields](https://render.com/docs/blueprint-spec), [provided variables](https://render.com/docs/environment-variables) and [free instance behavior](https://render.com/docs/free).
+
+## 3. Vercel
+
+1. Open the existing project. Keep the Vite preset, root directory `frontend`, production branch `main`, build `npm run build` and output `dist`.
+2. Under **Settings → Environment Variables**, set `VITE_API_BASE_URL` for Production to the Render HTTPS origin from step 2. Omit /api and /docs. Never put credentials in a VITE variable. Save and redeploy main. [Vite exposes these variables in client code](https://vite.dev/guide/env-and-mode) and [Vercel changes take effect on a new deployment](https://vercel.com/docs/environment-variables).
+3. Open [the production dashboard](https://devguard-x.vercel.app). Look for API connected and the Public demo notice. Run a seeded example, open a finding and refresh a nested page. [The Vite SPA rewrite](https://vercel.com/docs/frameworks/frontend/vite) is in frontend/vercel.json. A separate browser profile should show no previous activity. Only explicitly approved origins work. Preview deployments are excluded by default.
+4. If the UI says API not configured, check the Vercel variable scope and redeploy. If the API is unreachable, visit /api/health directly, verify the hostname and check Render's CORS_ORIGINS against the exact browser origin. A failed API returns a visible error. The dashboard never substitutes sample statistics.
+
+## Operational limits
+
+Local startup keeps SQLite at .data/devguard.db. Desktop development accepts the two loopback hosts. Local Docker Compose exposes only loopback ports on the host. For restricted tests outside Render a missing DATABASE_URL uses a separate .data/devguard-demo.db. PostgreSQL uses the private devguard_demo or devguard_local schema. The service creates missing tables on startup and checks required column names. There is no automatic schema alteration or migration of local history to PostgreSQL. Back up existing data before schema changes.
+
+The public frontend generates a 256-bit random per-tab bearer value and stores it in sessionStorage when available. It sends X-DevGuard-Session only to the configured demo API. The backend stores a hash and restricts reads and actions to that scope. For direct API tests, supply a fresh random 64-character lowercase hex value in this header and protect it like a credential. Losing it loses access. This is anonymous session isolation, not user authentication.
+
+One worker accepts four outstanding jobs. In demo mode each minute allows 300 application requests, 120 health probes, 20 fixture imports and 8 scan starts per process. Request bodies are limited to 2 KiB and handlers have a 15-second response timeout. Up to five scans per example and 200 stored example repositories are allowed. A new import cleans up repositories older than 24 hours without active jobs. Scanner timeouts and output limits remain in force. PyPI lookup failures result in incomplete coverage. Limits reset on restart. No external AI, arbitrary imports or deletion are available in the demo.
+
+A full multi-user service needs authenticated ownership and authorization, worker isolation, network restrictions, durable per-user quotas and jobs, schema migrations, backups, retention and monitoring. Review the [threat model](threat-model.md) before expanding scope.

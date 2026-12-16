@@ -23,6 +23,9 @@ export default defineConfig({
       env: {
         DEVGUARD_DATA: "../.data/e2e-" + Date.now(),
         DEVGUARD_API_KEY: "",
+        DATABASE_URL: "",
+        DEVGUARD_MODE: "local",
+        CORS_ORIGINS: "",
       },
     },
   ],

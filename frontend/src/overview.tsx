@@ -64,7 +64,15 @@ function StackArt() {
     </svg>
   );
 }
-export function Overview({ add, demo }: { add: () => void; demo: () => void }) {
+export function Overview({
+  add,
+  demo,
+  restricted,
+}: {
+  restricted: boolean;
+  add: () => void;
+  demo: () => void;
+}) {
   const state = useData<Dashboard>("/dashboard", (d) => d.latest.some(active));
   if (!state.data) return <Load state={state} />;
   const d = state.data;
@@ -76,7 +84,7 @@ export function Overview({ add, demo }: { add: () => void; demo: () => void }) {
       >
         <button className="primary" onClick={add}>
           <Plus />
-          Add repository
+          {restricted ? "Choose example" : "Add repository"}
         </button>
       </Heading>
       <div className="metrics">

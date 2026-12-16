@@ -26,7 +26,9 @@ import {
   Menu,
   Trash2,
 } from "lucide-react";
-import { api, base, type Repo, type Scan, useData } from "./data";
+import { docsUrl, endpoint } from "./config";
+import { Load } from "./components";
+import { api, type Health, type Repo, type Scan, useData } from "./data";
 import { Overview } from "./overview";
 import {
   Detail,
@@ -53,7 +55,8 @@ function App() {
     [error, problem] = useState(""),
     [busy, wait] = useState(false);
   const [rev, refresh] = useState(0);
-  const health = useData<{ ai: boolean }>("/health");
+  const health = useData<Health>("/health");
+  const restricted = health.data?.mode === "demo";
   const dialog = useRef<HTMLDialogElement>(null);
   const go = useNavigate(),
     location = useLocation();
@@ -159,20 +162,34 @@ function App() {
           ))}
         </nav>
         <div className="sideEnd">
-          <a
-            href={base + "/docs"}
-            target="_blank"
-            rel="noreferrer"
-            title="API documentation"
-          >
-            <BookOpen />
-            <span>API docs</span>
-          </a>
+          {docsUrl && (
+            <a
+              href={docsUrl}
+              target="_blank"
+              rel="noreferrer"
+              title="API documentation"
+            >
+              <BookOpen />
+              <span>API docs</span>
+            </a>
+          )}
           <div className="machine">
             <Monitor />
             <div>
-              <strong>Local workspace</strong>
-              <p>Single user</p>
+              <strong>
+                {restricted
+                  ? "Public demo"
+                  : health.data
+                    ? "Local workspace"
+                    : "Workspace"}
+              </strong>
+              <p>
+                {restricted
+                  ? "Synthetic examples"
+                  : health.data
+                    ? "Single user"
+                    : "Awaiting API"}
+              </p>
             </div>
           </div>
         </div>
@@ -201,7 +218,9 @@ function App() {
             {health.data
               ? "API connected"
               : health.error
-                ? "API offline"
+                ? endpoint.error
+                  ? "API not configured"
+                  : "API offline"
                 : "Connecting"}
           </span>
           <button aria-label="Refresh data" onClick={reload} className="icon">
@@ -209,6 +228,13 @@ function App() {
           </button>
         </header>
         <article aria-busy={busy}>
+          {restricted && (
+            <p className="panel info" role="status">
+              <strong>Public demo</strong> Synthetic examples only. History is
+              scoped to this browser session. Imports, deletion and external AI
+              are disabled.
+            </p>
+          )}
           {busy && (
             <div className="working" role="status">
               Working…
@@ -219,30 +245,53 @@ function App() {
               {error}
             </p>
           )}
-          <Routes key={location.pathname + rev}>
-            <Route
-              path="/"
-              element={<Overview add={add} demo={() => demo("seeded")} />}
-            />
-            <Route
-              path="/repositories"
-              element={<Repositories add={add} start={start} remove={show} />}
-            />
-            <Route
-              path="/repositories/:id"
-              element={<Repository start={start} />}
-            />
-            <Route path="/scans/:id" element={<Results start={start} />} />
-            <Route path="/findings/:id" element={<Detail ai={ai} />} />
-            <Route path="/history" element={<HistoryPage />} />
-            <Route path="/release" element={<HistoryPage release />} />
-            <Route
-              path="/release/:id"
-              element={<Results start={start} release />}
-            />
-            <Route path="/settings" element={<Settings ai={ai} />} />
-            <Route path="*" element={<Link to="/">Return to overview</Link>} />
-          </Routes>
+          {!health.data ? (
+            <Load state={health} />
+          ) : (
+            <Routes key={location.pathname + rev}>
+              <Route
+                path="/"
+                element={
+                  <Overview
+                    restricted={restricted}
+                    add={add}
+                    demo={() => demo("seeded")}
+                  />
+                }
+              />
+              <Route
+                path="/repositories"
+                element={
+                  <Repositories
+                    restricted={restricted}
+                    add={add}
+                    start={start}
+                    remove={show}
+                  />
+                }
+              />
+              <Route
+                path="/repositories/:id"
+                element={<Repository start={start} />}
+              />
+              <Route path="/scans/:id" element={<Results start={start} />} />
+              <Route path="/findings/:id" element={<Detail ai={ai} />} />
+              <Route path="/history" element={<HistoryPage />} />
+              <Route path="/release" element={<HistoryPage release />} />
+              <Route
+                path="/release/:id"
+                element={<Results start={start} release />}
+              />
+              <Route
+                path="/settings"
+                element={<Settings restricted={restricted} ai={ai} />}
+              />
+              <Route
+                path="*"
+                element={<Link to="/">Return to overview</Link>}
+              />
+            </Routes>
+          )}
         </article>
       </main>
       <dialog
@@ -259,38 +308,44 @@ function App() {
         </button>
         {modal === "add" ? (
           <>
-            <h1 id="modalTitle">Add repository</h1>
-            <p>
-              Import a public GitHub repository for Python quality checks.
-              Security and advisory checks are demo only.
-            </p>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const url = new FormData(e.currentTarget).get("url");
-                action(async () => {
-                  const repo = await api<Repo>("/repositories", "POST", {
-                    url,
-                  });
-                  go("/repositories/" + repo.id);
-                });
-              }}
-            >
-              <label>
-                GitHub URL
-                <input
-                  required
-                  type="url"
-                  name="url"
-                  placeholder="https://github.com/owner/repository"
-                />
-              </label>
-              <button disabled={busy} className="primary">
-                <Plus />
-                Import repository
-              </button>
-            </form>
-            <hr />
+            <h1 id="modalTitle">
+              {restricted ? "Run demo scan" : "Add repository"}
+            </h1>
+            {!restricted && (
+              <>
+                <p>
+                  Import a public GitHub repository for Python quality checks.
+                  Security and advisory checks are demo only.
+                </p>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const url = new FormData(e.currentTarget).get("url");
+                    action(async () => {
+                      const repo = await api<Repo>("/repositories", "POST", {
+                        url,
+                      });
+                      go("/repositories/" + repo.id);
+                    });
+                  }}
+                >
+                  <label>
+                    GitHub URL
+                    <input
+                      required
+                      type="url"
+                      name="url"
+                      placeholder="https://github.com/owner/repository"
+                    />
+                  </label>
+                  <button disabled={busy} className="primary">
+                    <Plus />
+                    Import repository
+                  </button>
+                </form>
+                <hr />
+              </>
+            )}
             <h3>Synthetic examples</h3>
             <p>
               Run all three tools on bundled fixtures. Advisory lookup requires

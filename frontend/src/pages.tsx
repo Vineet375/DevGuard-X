@@ -40,7 +40,9 @@ export function Repositories({
   add,
   start,
   remove,
+  restricted,
 }: {
+  restricted: boolean;
   add: () => void;
   start: Start;
   remove: (r: Repo) => void;
@@ -57,11 +59,15 @@ export function Repositories({
     <>
       <Heading
         title="Repositories"
-        sub="Manage public snapshots and synthetic examples."
+        sub={
+          restricted
+            ? "Choose a bundled example to scan."
+            : "Manage public snapshots and synthetic examples."
+        }
       >
         <button className="primary" onClick={add}>
           <Plus />
-          Add repository
+          {restricted ? "Choose example" : "Add repository"}
         </button>
       </Heading>
       <section className="panel">
@@ -90,9 +96,14 @@ export function Repositories({
                 <Play />
                 Start scan
               </button>
-              <button aria-label={"Delete " + r.slug} onClick={() => remove(r)}>
-                <Trash2 />
-              </button>
+              {!restricted && (
+                <button
+                  aria-label={"Delete " + r.slug}
+                  onClick={() => remove(r)}
+                >
+                  <Trash2 />
+                </button>
+              )}
             </div>
           ))
         ) : (
@@ -100,7 +111,9 @@ export function Repositories({
             text={
               q
                 ? "No matching repositories"
-                : "Add a repository to start scanning."
+                : restricted
+                  ? "Choose an example to start scanning."
+                  : "Add a repository to start scanning."
             }
           />
         )}
@@ -453,17 +466,32 @@ export function Method() {
     </section>
   );
 }
-export function Settings({ ai }: { ai: boolean }) {
+export function Settings({
+  ai,
+  restricted,
+}: {
+  ai: boolean;
+  restricted: boolean;
+}) {
   return (
     <>
-      <Heading title="Settings" sub="Local configuration and methodology." />
+      <Heading
+        title="Settings"
+        sub={
+          restricted
+            ? "Restricted public demonstration."
+            : "Local configuration and methodology."
+        }
+      />
       <section className="panel prose">
         <h3>Analysis scope</h3>
-        <p>
-          Public GitHub snapshots · Python only, Ruff E4, E7, E9 and F rules
-          with isolated settings. Up to 400 files, 500 KB per file and 12 MB
-          downloaded.
-        </p>
+        {!restricted && (
+          <p>
+            Public GitHub snapshots · Python only, Ruff E4, E7, E9 and F rules
+            with isolated settings. Up to 400 files, 500 KB per file and 12 MB
+            downloaded.
+          </p>
+        )}
         <p>
           Synthetic examples · Bandit, Ruff and pip-audit. Only the direct exact
           pin is checked against PyPI. Network failures leave coverage
@@ -473,7 +501,9 @@ export function Settings({ ai }: { ai: boolean }) {
         <p>
           {ai
             ? "AI available on request. Only scanner, rule and severity are sent."
-            : "Local guidance enabled. Optional AI is unconfigured."}
+            : restricted
+              ? "Only local guidance is available in this demo."
+              : "Local guidance enabled. Optional AI is unconfigured."}
         </p>
       </section>
       <Method />

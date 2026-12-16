@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { endpoint, visitorKey } from "./config";
 export interface Release {
   status: string;
   scores: Record<string, number | null>;
@@ -59,25 +60,67 @@ export interface Dashboard {
   counts: Record<string, number>;
   releases: Record<string, number>;
 }
-export const base = "http://127.0.0.1:8000";
+export interface Health {
+  ai: boolean;
+  mode: "local" | "demo";
+  status: "ok";
+}
+let demoMode = false;
 export async function api<T>(
   path: string,
   method = "GET",
   body?: unknown,
 ): Promise<T> {
-  const res = await fetch(base + "/api" + path, {
-    method,
-    headers: body ? { "Content-Type": "application/json" } : {},
-    body: JSON.stringify(body),
-  });
+  if (endpoint.error) throw Error(endpoint.error);
+  const headers = new Headers();
+  if (body) headers.set("Content-Type", "application/json");
+  if (demoMode && path !== "/health")
+    headers.set("X-DevGuard-Session", visitorKey());
+  let res: Response;
+  try {
+    res = await fetch(endpoint.base + "/api" + path, {
+      method,
+      headers,
+      redirect: "error",
+      credentials: "omit",
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(path === "/health" ? 90000 : 60000),
+    });
+  } catch (e) {
+    if ((e as Error).name === "TimeoutError")
+      throw Error(
+        "API request timed out. The service may be starting. Retry shortly.",
+      );
+    throw Error(
+      "Cannot reach the API. Check the backend address, service status and allowed frontend origin.",
+    );
+  }
   if (res.status === 204) return undefined as T;
-  const data = await res.json();
+  let data;
+  try {
+    data = await res.json();
+  } catch {
+    throw Error(
+      "The API returned an unexpected response (HTTP " +
+        res.status +
+        "). Check the backend address and service health.",
+    );
+  }
   if (!res.ok)
     throw Error(
-      typeof data.detail === "string"
+      typeof data?.detail === "string"
         ? data.detail
-        : "Check your input and retry.",
+        : "API request failed (HTTP " +
+            res.status +
+            "). Check your input and retry.",
     );
+  if (path === "/health") {
+    if (data?.status !== "ok" || !["demo", "local"].includes(data.mode))
+      throw Error(
+        "Unexpected API health response. Verify the backend deployment.",
+      );
+    demoMode = data.mode === "demo";
+  }
   return data;
 }
 export const active = (s: Scan) => ["Pending", "Running"].includes(s.status);

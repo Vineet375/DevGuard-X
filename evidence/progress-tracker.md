@@ -4,3 +4,7 @@ Verified public GitHub import, quality-only scan, SQLite persistence, repeat and
 ## GitHub milestone
 
 Published the baseline on public main, retained both original commits, configured upstream tracking and verified the [hosted checks](08-automate/README.md). The [publication record](07-ship/README.md) includes the exact hashes and first push result. The [permanent workflow](../AGENTS.md#github-version-control-and-continuous-delivery) governs future milestones. Model metadata remains pending human confirmation.
+
+## Cloud preparation · 16 December 2026
+
+The Vercel baseline served the frontend with a loopback API target. Added explicit deployment configuration, restricted browser sessions, PostgreSQL support and hosted container verification. See [cloud preparation](07-ship/cloud-preparation.md). Render and Supabase connection details still need to be configured to verify the public dashboard.

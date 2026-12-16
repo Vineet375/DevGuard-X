@@ -1,12 +1,13 @@
 from collections import Counter
+from contextlib import nullcontext
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
-from . import core
+from . import core, demo
 from . import schemas as s
 from .models import Finding, Repository, Scan, Session
 from .services import jobs
@@ -17,8 +18,10 @@ from .services.policy import PENALTIES, WEIGHTS
 router = APIRouter(prefix="/api")
 
 
-def session():
+def session(request: Request):
     with Session() as db:
+        if core.DEMO:
+            db.info["visitor"] = demo.visitor(request)
         yield db
 
 
@@ -26,7 +29,7 @@ DB = Annotated[Session, Depends(session)]
 
 
 def get(db, model, id):
-    obj = db.get(model, id)
+    obj = db.scalar(demo.visible(db, model).where(model.id == id))
     if not obj:
         raise HTTPException(404, "Record not found.")
     return obj
@@ -44,16 +47,35 @@ def repo_view(db, repo):
 
 @router.get("/health")
 def health():
-    return dict(status="ok", ai=core.AI, weights=WEIGHTS, penalties=PENALTIES)
+    with Session() as db:
+        try:
+            db.execute(select(1))
+        except Exception:
+            raise HTTPException(503, "Database unavailable.") from None
+    return dict(
+        status="ok", mode=core.MODE, ai=core.AI, weights=WEIGHTS, penalties=PENALTIES
+    )
 
 
 @router.post("/repositories", status_code=201)
 def create(body: s.Import, db: DB) -> s.Repo:
+    # Keep demo expiry and capacity checks atomic with respect to starting a scan.
+    with jobs.lock if core.DEMO else nullcontext():
+        return import_repository(body, db)
+
+
+def import_repository(body: s.Import, db: Session) -> s.Repo:
+    if core.DEMO:
+        if body.url is not None or not body.demo:
+            raise HTTPException(403, "Public demo accepts only bundled examples.")
+        demo.prepare_import(db)
     if (body.url is None) == (body.demo is None):
         raise HTTPException(422, "Provide one GitHub URL or one synthetic example.")
     try:
         slug = "synthetic/" + body.demo if body.demo else source.parse_url(body.url)
-        if db.scalar(select(Repository.id).where(Repository.slug == slug)):
+        if db.scalar(
+            demo.visible(db, Repository).where(func.lower(Repository.slug) == slug.lower())
+        ):
             raise HTTPException(409, "This repository is already imported.")
         if body.demo:
             branch, sha = "fixture", source.digest(source.fixture(body.demo))
@@ -77,6 +99,8 @@ def create(body: s.Import, db: DB) -> s.Repo:
         branch=branch,
         sha=sha,
     )
+    if core.DEMO:
+        repo.visitor = db.info["visitor"]
     db.add(repo)
     try:
         db.commit()
@@ -89,7 +113,7 @@ def create(body: s.Import, db: DB) -> s.Repo:
 def repositories(db: DB) -> list[s.Repo]:
     return [
         repo_view(db, r)
-        for r in db.scalars(select(Repository).order_by(Repository.id.desc()))
+        for r in db.scalars(demo.visible(db, Repository).order_by(Repository.id.desc()))
     ]
 
 
@@ -105,6 +129,8 @@ def check_idle(db, id):
 
 @router.delete("/repositories/{id}", status_code=204)
 def delete(id: int, db: DB):
+    if core.DEMO:
+        raise HTTPException(403, "Deletion is disabled in the public demo.")
     with jobs.lock:
         check_idle(db, id)
         db.delete(get(db, Repository, id))
@@ -116,6 +142,8 @@ def start(id: int, db: DB, repeat: int | None = None) -> s.Summary:
     with jobs.lock:
         repo = get(db, Repository, id)
         check_idle(db, id)
+        if core.DEMO:
+            demo.budget_scan(db, repo)
         if repeat is not None:
             old = get(db, Scan, repeat)
             if old.repo_id != id:
@@ -153,7 +181,7 @@ def history(
     limit: int = Query(100, ge=1, le=200),
 ) -> list[s.Summary]:
     query = (
-        select(Scan)
+        demo.visible(db, Scan)
         .options(selectinload(Scan.release))
         .order_by(Scan.id.desc())
         .offset(offset)
@@ -189,6 +217,8 @@ def finding(id: int, db: DB) -> s.Issue:
 
 @router.post("/findings/{id}/explanation")
 def guidance(id: int, db: DB, generate: bool = False):
+    if generate and core.DEMO:
+        raise HTTPException(403, "External AI is disabled in the public demo.")
     return explain(get(db, Finding, id), generate)
 
 
@@ -204,7 +234,7 @@ def dashboard(db: DB):
             releases[scan.release.status] += 1
     return dict(
         repositories=len(repos),
-        scans=db.scalar(select(func.count(Scan.id))),
+        scans=db.scalar(demo.visible(db, Scan).with_only_columns(func.count(Scan.id))),
         counts=counts,
         releases=releases,
         recent=history(db, None, 0, 6),

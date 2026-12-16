@@ -7,7 +7,7 @@ import zipfile
 
 import httpx
 
-from ..core import ROOT
+from ..core import DEMO, ROOT
 
 
 class Invalid(ValueError):
@@ -119,6 +119,8 @@ def extract(payload):
 
 
 def snapshot(repo, sha, folder):
+    if DEMO and (repo.demo not in {"seeded", "improved"} or repo.url):
+        raise Invalid("Only bundled examples are available.")
     if repo.demo:
         files = fixture(repo.demo)
         if digest(files) != sha:

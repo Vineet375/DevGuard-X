@@ -1,2 +1,4 @@
 # Functional scope
+The cloud demonstration is a separate operating mode. It requires explicit frontend API configuration, a restricted fixture-only backend, session isolation and PostgreSQL on Render. See [deployment](deployment.md).
+
 Local Python 3.13 and Node 24 single-user app. Import a public GitHub URL without credentials. Reject duplicates, track snapshots, repeat scans, review history and delete associated data. Public Python quality analysis uses real Ruff. Mandatory security and dependency coverage is restricted to synthetic examples. Provide coverage-sensitive policy and explainable scores, searchable findings, local remediation and optional metadata-only AI guidance. Preserve empty states and failures. Require executed tests for verification. No auto-remediation or hosted scanning.

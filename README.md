@@ -13,6 +13,12 @@ DevGuard X helps software developers identify security vulnerabilities, code-qua
 
 Import a small public GitHub repository for Ruff quality analysis or use the two synthetic examples to exercise the full three-tool pipeline. Public release decisions remain INCOMPLETE because security and dependency checks are fixture-only.
 
+## Cloud demonstration
+
+The [Vercel frontend](https://devguard-x.vercel.app) requires a separately deployed API. See [connecting Vercel, Render and Supabase](docs/deployment.md) for the Blueprint, secret configuration, limits and verification steps. Set only `VITE_API_BASE_URL` on Vercel and redeploy. A missing public API address produces a configuration message. No browser outside loopback defaults to a local backend.
+
+Render runs a restricted demo. Visitors can scan the bundled examples and view their own session history. Server-side controls disable repository URL imports, deletion and external AI. Local development retains GitHub quality analysis and SQLite.
+
 ## Windows quick start
 
 From the project root, run these commands once in PowerShell with Python 3.13 and Node.js 24 installed.
@@ -54,9 +60,10 @@ No key is required. To opt in to AI, copy .env.example to .env, set DEVGUARD_PRO
 npm.cmd --prefix frontend test
 npm.cmd --prefix frontend run build
 npm.cmd --prefix frontend run e2e
+npm.cmd --prefix frontend run e2e -- --config playwright.demo.config.ts
 ```
 
-Playwright needs local Chrome and both ports free. It starts disposable test servers. To require advisory coverage set `$env:REQUIRE_AUDIT='1'` before pytest. For the opt-in live quality smoke test run `.\.venv\Scripts\python.exe scripts\smoke.py`. The container alternative `docker compose up --build` maps the same loopback ports and uses a separate volume. Docker remains unverified.
+Playwright needs local Chrome and free ports 5173 and 8000 for the original workflow, or 15173 and 18000 for the restricted production-build test. It starts disposable test servers. To require advisory coverage set `$env:REQUIRE_AUDIT='1'` before pytest. For the opt-in live quality smoke test run `.\.venv\Scripts\python.exe scripts\smoke.py`. The local container alternative `docker compose up --build` maps the same loopback ports and uses a separate volume.
 
 [GitHub Actions](https://github.com/Vineet375/DevGuard-X/actions/workflows/verify.yml) runs backend tests, frontend tests, a production build and a Chromium browser workflow on pushes and pull requests. See [publication evidence](evidence/07-ship/README.md) and the [Git workflow](AGENTS.md#github-version-control-and-continuous-delivery).
 

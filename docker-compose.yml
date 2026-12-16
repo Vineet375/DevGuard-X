@@ -6,6 +6,7 @@ services:
     ports: ["127.0.0.1:8000:8000"]
     volumes: ["data:/opt/devguard/.data"]
     environment:
+      DEVGUARD_MODE: local
       DEVGUARD_API_KEY: ${DEVGUARD_API_KEY:-}
       DEVGUARD_MODEL: ${DEVGUARD_MODEL:-}
       DEVGUARD_PROVIDER: ${DEVGUARD_PROVIDER:-openai}

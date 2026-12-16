@@ -4,34 +4,25 @@ from sqlalchemy import (
     JSON,
     Column,
     ForeignKey,
+    Index,
     Integer,
+    MetaData,
     String,
     UniqueConstraint,
-    create_engine,
-    event,
+    func,
 )
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 
-from .core import DATA
+from . import core
+from .database import SCHEMA, engine
 
 
 def now():
     return datetime.now(UTC).isoformat()
 
 
-engine = create_engine(
-    f"sqlite:///{DATA / 'devguard.db'}",
-    connect_args={"check_same_thread": False, "timeout": 10},
-)
-
-
-@event.listens_for(engine, "connect")
-def foreign_keys(conn, _):
-    conn.execute("PRAGMA foreign_keys=ON")
-
-
 Session = sessionmaker(engine, expire_on_commit=False)
-Base = declarative_base()
+Base = declarative_base(metadata=MetaData(schema=SCHEMA))
 
 
 def fk(table):
@@ -46,7 +37,19 @@ def fk(table):
 class Repository(Base):
     __tablename__ = "repositories"
     id = Column(Integer, primary_key=True)
-    slug = Column(String(collation="NOCASE"), unique=True, nullable=False)
+    slug = Column(
+        String().with_variant(String(collation="NOCASE"), "sqlite"), nullable=False
+    )
+    if core.DEMO:
+        visitor = Column(String(64), nullable=False, index=True)
+        __table_args__ = (UniqueConstraint("visitor", "slug"),)
+    else:
+        __table_args__ = (
+            UniqueConstraint("slug"),
+            Index("uq_repo_slug_lower", func.lower(slug), unique=True).ddl_if(
+                dialect="postgresql"
+            ),
+        )
     owner = Column(String)
     name = Column(String)
     url = Column(String)

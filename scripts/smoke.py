@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 def main():
     with TemporaryDirectory() as temp:
         os.environ["DEVGUARD_DATA"] = temp
+        os.environ["DATABASE_URL"] = ""
         from app.main import app
         from app.models import engine
         from fastapi.testclient import TestClient

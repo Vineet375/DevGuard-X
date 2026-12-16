@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: devguard-x-api
+    runtime: docker
+    plan: free
+    branch: main
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: DEVGUARD_MODE
+        value: demo
+      - key: CORS_ORIGINS
+        value: https://devguard-x.vercel.app
+      - key: DATABASE_URL
+        sync: false

@@ -1,3 +1,5 @@
 Use a single worker and SQLite for local simplicity. Use GitHub ZIP snapshots over checkout to avoid hooks and submodules. Preserve generated filenames mapped back to originals. Restrict security exercises to bundled examples and keep public scans explicitly incomplete. Missing data never yields perfect scores. Prefer deterministic guidance unless explicitly requesting AI. Network stalls led to a separate temporary verification environment. Final tests use the installed root .venv.
 
 On 16 December 2026 the owner authorized normal pushes of verified milestones to the official repository. A merge preserved both independent roots. [AGENTS.md](../AGENTS.md) now requires remote synchronization, verification, evidence updates, pre-push review and commit URL reporting for every milestone.
+
+Cloud preparation · Use a public Vite API origin, a separate Render demo process and private PostgreSQL schema. Keep local defaults and stored data separate. Hash per-tab random session values and scope demo records to each visitor. Enforce quotas and fixture-only operation server-side. A temporary PostgreSQL CI service allows container verification without production credentials.
