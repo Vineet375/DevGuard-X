@@ -1,0 +1,5 @@
+# Preserve the exact bytes used for the demo snapshot digests and test evidence.
+demo/*/*.py -text
+demo/*/requirements.txt -text
+evidence/04-test/pytest.txt -text
+*.png binary

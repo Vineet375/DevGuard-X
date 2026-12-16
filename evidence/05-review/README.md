@@ -1,0 +1,1 @@
+Inspected archive handling, absent tool behavior, partial scores, AI metadata, empty dashboard and 390 px mobile layout. Corrected backslash test construction and original filename inspection, isolated missing tool metadata, split chart bundle and aligned the improved dependency with the seeded package. See docs/threat-model.md for remaining risks.

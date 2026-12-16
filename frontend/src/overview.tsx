@@ -1,0 +1,187 @@
+import { Link } from "react-router-dom";
+import {
+  ArrowRight,
+  FolderGit2,
+  ScanLine,
+  ShieldAlert,
+  ShieldCheck,
+  Activity,
+  History,
+  Plus,
+  FlaskConical,
+  GitBranch,
+} from "lucide-react";
+import { type Dashboard, useData, total, active } from "./data";
+import { Load, Heading, ScanTable, Distribution, Badge } from "./components";
+
+function StackArt() {
+  return (
+    <svg className="stack" aria-hidden="true" viewBox="0 0 220 170" fill="none">
+      <defs>
+        <linearGradient id="layer" x1="0" x2="1" y1="0" y2="1">
+          <stop stopColor="#244796" />
+          <stop offset="1" stopColor="#103468" />
+        </linearGradient>
+        <linearGradient id="edge">
+          <stop stopColor="#4078fe" />
+          <stop offset="1" stopColor="#65ddff" />
+        </linearGradient>
+      </defs>
+      <g stroke="#28446d" strokeDasharray="3 4">
+        <path d="M4 89L110 36 216 89 110 142Z" />
+        <path d="M40 47L180 117M40 117L180 47M110 16V156" />
+      </g>
+      {[42, 21, 0].map((v, i) => (
+        <g
+          key={v}
+          transform={"translate(0 " + v + ")"}
+          stroke="url(#edge)"
+          strokeWidth="1.4"
+          opacity={0.45 + i * 0.275}
+        >
+          <path
+            d="M49 57V65Q49 69 55 72L103 96Q110 100 117 96L165 72Q171 69 171 65V57"
+            fill="#11265a"
+          />
+          <path
+            d="M54 51L103 27Q110 23 117 27L166 51Q177 57 166 63L117 87Q110 91 103 87L54 63Q43 57 54 51Z"
+            fill="url(#layer)"
+          />
+        </g>
+      ))}
+      <path
+        d="M97 50L82 57 97 64M123 50L138 57 123 64M118 46L102 68"
+        stroke="#cbeaff"
+        strokeWidth="3.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <g fill="#64bfff">
+        <circle cx="40" cy="47" r="2.4" />
+        <circle cx="180" cy="117" r="2.6" />
+        <circle cx="192" cy="77" r="2" />
+      </g>
+    </svg>
+  );
+}
+export function Overview({ add, demo }: { add: () => void; demo: () => void }) {
+  const state = useData<Dashboard>("/dashboard", (d) => d.latest.some(active));
+  if (!state.data) return <Load state={state} />;
+  const d = state.data;
+  return (
+    <>
+      <Heading
+        title="Overview"
+        sub="Repository health and release readiness at a glance."
+      >
+        <button className="primary" onClick={add}>
+          <Plus />
+          Add repository
+        </button>
+      </Heading>
+      <div className="metrics">
+        {[
+          {
+            label: "Repositories",
+            value: d.repositories,
+            Icon: FolderGit2,
+            tone: "blue",
+            to: "/repositories",
+          },
+          {
+            label: "Total scans",
+            value: d.scans,
+            Icon: ScanLine,
+            tone: "violet",
+            to: "/history",
+          },
+          {
+            label: "Open findings",
+            value: total(d.counts),
+            Icon: ShieldAlert,
+            tone: "orange",
+            to: "/history",
+          },
+          {
+            label: "Release ready",
+            value: d.releases.PASSED || 0,
+            Icon: ShieldCheck,
+            tone: "green",
+            to: "/release",
+          },
+        ].map(({ label, value, Icon, tone, to }) => (
+          <Link key={label} className="panel metric" to={to}>
+            <div className={"tile " + tone}>
+              <Icon />
+            </div>
+            <div>
+              <span>{label}</span>
+              <b>{value}</b>
+            </div>
+          </Link>
+        ))}
+      </div>
+      <div className="split">
+        <section className="panel health">
+          <h2>
+            <Activity />
+            Repository health
+            <Link to="/repositories">
+              View all <ArrowRight />
+            </Link>
+          </h2>
+          {!d.latest.length ? (
+            <div className="welcome">
+              <StackArt />
+              <div>
+                <h3>Run your first scan</h3>
+                <p>
+                  Explore real scanner results with a synthetic Python
+                  repository.
+                </p>
+                <button onClick={demo}>
+                  <FlaskConical />
+                  Run demo scan
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="healthList">
+              {d.latest.map((s) => (
+                <Link key={s.id} to={"/scans/" + s.id}>
+                  <GitBranch />
+                  <span>{s.slug}</span>
+                  <b>{s.release?.scores.Overall ?? "—"} / 100</b>
+                  <Badge value={s.release?.status || s.status} />
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+        <Distribution counts={d.counts} />
+      </div>
+      <section className="panel">
+        <h2>
+          <History />
+          Recent scans
+          <Link to="/history">
+            View history <ArrowRight />
+          </Link>
+        </h2>
+        {d.recent.length ? (
+          <ScanTable rows={d.recent} />
+        ) : (
+          <div className="empty">
+            <ScanLine size={30} />
+            <h3>No scans yet</h3>
+            <p>Your latest scans will appear here.</p>
+          </div>
+        )}
+      </section>
+      <p className="footnote">
+        Findings and readiness reflect the latest scan of each repository.
+        Missing coverage is marked incomplete.
+      </p>
+    </>
+  );
+}

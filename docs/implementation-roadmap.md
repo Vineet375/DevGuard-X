@@ -1,0 +1,2 @@
+# Delivery review
+The local backend, React views, controlled analysis and verification paths are implemented. Before submission on 31 December 2026 prioritize a clean Windows reproduction, Docker and CI validation, review of the AI provider flow using an operator-supplied key and an accessibility pass. Review the tool and coverage limits in the presentation. Future improvements include migrations, richer report exports and comparison across selected scans. Keep the product local and the synthetic security exercises separate from public quality analysis.

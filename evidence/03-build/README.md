@@ -1,0 +1,1 @@
+Created backend/app, backend/tests, demo, frontend/src, frontend/e2e and scripts. Initialized main with git init -b main. Installed via python -m venv .venv, .venv\\Scripts\\python -m pip install -r backend/requirements.in and npm.cmd --prefix frontend install --no-audit --no-fund. Locked working package versions with pip freeze and package-lock.json.

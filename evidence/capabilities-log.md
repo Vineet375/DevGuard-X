@@ -1,0 +1,1 @@
+Used local PowerShell, filesystem edits, Git initialization, package managers, actual scanner processes, pytest, API tests, live GitHub and PyPI integration, Vitest, Vite, Chrome via Playwright and screenshot inspection. No Docker, hosted CI, publishing or remote Git operations.

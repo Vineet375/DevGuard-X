@@ -1,0 +1,257 @@
+from collections import Counter
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import selectinload
+
+from . import core
+from . import schemas as s
+from .models import Finding, Repository, Scan, Session
+from .services import jobs
+from .services import snapshots as source
+from .services.explain import explain
+from .services.policy import PENALTIES, WEIGHTS
+
+router = APIRouter(prefix="/api")
+
+
+def session():
+    with Session() as db:
+        yield db
+
+
+DB = Annotated[Session, Depends(session)]
+
+
+def get(db, model, id):
+    obj = db.get(model, id)
+    if not obj:
+        raise HTTPException(404, "Record not found.")
+    return obj
+
+
+def repo_view(db, repo):
+    dto = s.Repo.model_validate(repo)
+    latest = db.scalar(
+        select(Scan).where(Scan.repo_id == repo.id).order_by(Scan.id.desc()).limit(1)
+    )
+    if latest:
+        dto.latest = s.Summary.model_validate(latest)
+    return dto
+
+
+@router.get("/health")
+def health():
+    return dict(status="ok", ai=core.AI, weights=WEIGHTS, penalties=PENALTIES)
+
+
+@router.post("/repositories", status_code=201)
+def create(body: s.Import, db: DB) -> s.Repo:
+    if (body.url is None) == (body.demo is None):
+        raise HTTPException(422, "Provide one GitHub URL or one synthetic example.")
+    try:
+        slug = "synthetic/" + body.demo if body.demo else source.parse_url(body.url)
+        if db.scalar(select(Repository.id).where(Repository.slug == slug)):
+            raise HTTPException(409, "This repository is already imported.")
+        if body.demo:
+            branch, sha = "fixture", source.digest(source.fixture(body.demo))
+        else:
+            branch, sha = source.github_head(slug)
+    except source.Invalid as exc:
+        raise HTTPException(422, str(exc)) from None
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(
+            502, "Unable to retrieve GitHub metadata. Check network and access."
+        ) from None
+    owner, name = slug.split("/")
+    repo = Repository(
+        slug=slug,
+        name=name,
+        owner=owner,
+        url=body.url,
+        demo=body.demo,
+        branch=branch,
+        sha=sha,
+    )
+    db.add(repo)
+    try:
+        db.commit()
+    except IntegrityError:
+        raise HTTPException(409, "Already imported.") from None
+    return repo_view(db, repo)
+
+
+@router.get("/repositories")
+def repositories(db: DB) -> list[s.Repo]:
+    return [
+        repo_view(db, r)
+        for r in db.scalars(select(Repository).order_by(Repository.id.desc()))
+    ]
+
+
+@router.get("/repositories/{id}")
+def repository(id: int, db: DB) -> s.Repo:
+    return repo_view(db, get(db, Repository, id))
+
+
+def check_idle(db, id):
+    if db.scalar(select(Scan.id).where(Scan.repo_id == id, Scan.status.in_(jobs.ACTIVE))):
+        raise HTTPException(409, "A scan is already active for this repository.")
+
+
+@router.delete("/repositories/{id}", status_code=204)
+def delete(id: int, db: DB):
+    with jobs.lock:
+        check_idle(db, id)
+        db.delete(get(db, Repository, id))
+        db.commit()
+
+
+@router.post("/repositories/{id}/scans", status_code=202)
+def start(id: int, db: DB, repeat: int | None = None) -> s.Summary:
+    with jobs.lock:
+        repo = get(db, Repository, id)
+        check_idle(db, id)
+        if repeat is not None:
+            old = get(db, Scan, repeat)
+            if old.repo_id != id:
+                raise HTTPException(422, "Scan belongs to a different repository.")
+            branch, sha = old.branch, old.sha
+        elif repo.demo:
+            branch, sha = repo.branch, repo.sha
+        else:
+            try:
+                branch, sha = source.github_head(repo.slug)
+            except Exception:
+                raise HTTPException(
+                    502, "Could not refresh HEAD. Try repeating an existing scan."
+                ) from None
+            repo.branch, repo.sha = branch, sha
+        if not jobs.slots.acquire(False):
+            raise HTTPException(429, "Scan queue full. Retry later.")
+        try:
+            scan = Scan(repo_id=id, slug=repo.slug, branch=branch, sha=sha)
+            db.add(scan)
+            db.commit()
+            dto = s.Summary.model_validate(scan)
+            jobs.worker.submit(jobs.process, scan.id)
+            return dto
+        except Exception:
+            jobs.slots.release()
+            raise
+
+
+@router.get("/scans")
+def history(
+    db: DB,
+    repo_id: int | None = None,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=200),
+) -> list[s.Summary]:
+    query = (
+        select(Scan)
+        .options(selectinload(Scan.release))
+        .order_by(Scan.id.desc())
+        .offset(offset)
+        .limit(limit)
+    )
+    if repo_id is not None:
+        query = query.where(Scan.repo_id == repo_id)
+    return list(db.scalars(query))
+
+
+@router.get("/scans/{id}")
+def result(id: int, db: DB) -> s.Result:
+    return get(db, Scan, id)
+
+
+@router.get("/scans/{id}/release")
+def assessment(id: int, db: DB) -> s.Assessment:
+    release = get(db, Scan, id).release
+    if not release:
+        raise HTTPException(409, "Assessment pending.")
+    return release
+
+
+@router.get("/scans/{id}/findings")
+def findings(id: int, db: DB) -> list[s.Issue]:
+    return get(db, Scan, id).findings
+
+
+@router.get("/findings/{id}")
+def finding(id: int, db: DB) -> s.Issue:
+    return get(db, Finding, id)
+
+
+@router.post("/findings/{id}/explanation")
+def guidance(id: int, db: DB, generate: bool = False):
+    return explain(get(db, Finding, id), generate)
+
+
+@router.get("/dashboard")
+def dashboard(db: DB):
+    repos = repositories(db)
+    latest = [repo.latest for repo in repos if repo.latest]
+    counts = Counter()
+    releases = Counter()
+    for scan in latest:
+        if scan.release:
+            counts.update(scan.release.counts)
+            releases[scan.release.status] += 1
+    return dict(
+        repositories=len(repos),
+        scans=db.scalar(select(func.count(Scan.id))),
+        counts=counts,
+        releases=releases,
+        recent=history(db, None, 0, 6),
+        latest=latest,
+    )
+
+
+@router.get("/scans/{id}/comparison")
+def compare(id: int, db: DB):
+    """Compare with the last earlier run of this repository. Never infer a fix."""
+    current = get(db, Scan, id)
+    previous = db.scalar(
+        select(Scan)
+        .where(Scan.repo_id == current.repo_id, Scan.id < id)
+        .order_by(Scan.id.desc())
+        .limit(1)
+    )
+    if not previous or not current.release or not previous.release:
+        return None
+
+    def covered(scan):
+        return {(x.scanner, x.version) for x in scan.executions if x.status == "Completed"}
+
+    common = {tool for tool, _ in covered(current) & covered(previous)}
+
+    def keys(scan):
+        return {x.fingerprint for x in scan.findings if x.scanner in common}
+
+    old, new = keys(previous), keys(current)
+    before, after = previous.release, current.release
+    deltas = {}
+    for key, score in after.scores.items():
+        prior = before.scores.get(key)
+        if (
+            prior is not None
+            and score is not None
+            and previous.files == current.files
+            and (key in [core.TOOLS[x] for x in common] or len(common) == 3)
+        ):
+            deltas[key] = score - prior
+    return dict(
+        previous=previous.id,
+        tools=sorted(common),
+        added=len(new - old),
+        persistent=len(old & new),
+        absent=len(old - new),
+        deltas=deltas,
+        prior=before.status,
+        current=after.status,
+    )

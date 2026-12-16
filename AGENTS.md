@@ -1,0 +1,5 @@
+# DevGuard X
+Read this before editing. Build a local Python reliability and release dashboard. Follow docs/architecture.md.
+Keep FastAPI routes thin, SQLAlchemy transactions short and React TypeScript strict. Format Python with Ruff. Use npm ci and the locked Python requirements. Review dependency changes and regenerate locks deliberately.
+Never run imported code, trust project settings, accept arbitrary destinations or install target dependencies. Public snapshots are quality only. Keep security exercises confined to the bundled synthetic examples. No credentials in logs, commits or client code. Keep loopback binding.
+Run pytest, frontend checks, production build and relevant Playwright workflows before marking features done. Verify real integration and error paths, update docs and evidence with commands, failures and gaps. Never invent results, model metadata, hashes or screenshots. Keep changes focused, preserve user work, suggest milestone commits and leave remotes and pushes to explicit authorization. No auto-patching, hosted service or distributed infrastructure.

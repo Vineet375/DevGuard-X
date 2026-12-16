@@ -1,0 +1,53 @@
+# DevGuard X
+**AI-Powered Software Reliability and Release Intelligence Platform**
+
+Detect. Explain. Verify. Release.
+
+Local, single-user Python reliability dashboard for the GeeksforGeeks Build with Codex One-Month Challenge. Import a small public GitHub repository for Ruff quality analysis or use the two synthetic examples to exercise the full three-tool pipeline. Public release decisions remain INCOMPLETE because security and dependency checks are fixture-only.
+
+## Windows quick start
+
+PowerShell from the project root. The current workspace already has dependencies installed. For a fresh checkout run these once.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+npm.cmd --prefix frontend ci
+```
+
+In the first terminal run the backend.
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+```
+
+In a second terminal in the same folder run Vite.
+
+```powershell
+npm.cmd --prefix frontend run dev
+```
+
+Open [the dashboard](http://127.0.0.1:5173), [health](http://127.0.0.1:8000/api/health) or [the interactive API reference](http://127.0.0.1:8000/docs). Stop each server with Ctrl+C. Keep one API worker. Run the two commands above for visible diagnostic output. The optional scripts/start.ps1 wraps them.
+
+### First walkthrough
+1. Choose **Run demo scan**. Inspect scanner coverage, filter findings by rule, and select a finding for evidence and local guidance.
+2. Follow **Release readiness** to review checks and blockers. **Repeat scan** reuses the recorded snapshot and displays changes relative to the preceding scan of that repository.
+3. Use **Add repository → Improved scan** to run the second synthetic repository. These are separate examples. Never execute or install their contents. Advisory lookup contacts PyPI. Offline failures leave scores unavailable.
+4. For public Python quality checks enter a canonical HTTPS URL such as https://github.com/pallets/markupsafe. Start scan refreshes the default branch. GitHub API limits and snapshot availability apply. Deleting an entry removes its local history.
+
+No key is required. To opt in to AI, copy .env.example to .env, set DEVGUARD_PROVIDER to openai or groq, set DEVGUARD_MODEL and DEVGUARD_API_KEY and restart the backend. Only explicit generation sends the scanner, severity and rule to the provider. Verify AI suggestions independently. Keys stay on the backend. Use DEVGUARD_DATA to override the default .data storage directory.
+
+## Verification
+
+```powershell
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\ruff.exe check backend scripts
+npm.cmd --prefix frontend test
+npm.cmd --prefix frontend run build
+npm.cmd --prefix frontend run e2e
+```
+
+Playwright needs local Chrome and both ports free. It starts disposable test servers. To require advisory coverage set `$env:REQUIRE_AUDIT='1'` before pytest. For the opt-in live quality smoke test run `.\.venv\Scripts\python.exe scripts\smoke.py`. The container alternative `docker compose up --build` maps the same loopback ports and uses a separate volume. Docker and hosted CI need independent verification.
+
+See [architecture](docs/architecture.md), [threat model](docs/threat-model.md), [roadmap](docs/implementation-roadmap.md) and [evidence](evidence/README.md). No passing assessment guarantees safety.

@@ -1,0 +1,2 @@
+# Evidence pack · DevGuard X
+Session 01, 16 December 2026. The eight numbered folders record the local work on understanding, design, implementation, testing, review, documentation, delivery preparation and automation. See [test results](04-test/README.md), [progress](progress-tracker.md), [decisions](decision-log.md), [capabilities](capabilities-log.md) and [model metadata](model-usage-log.md). The evidence is local. No competition submission, repository publication or external CI run has occurred.

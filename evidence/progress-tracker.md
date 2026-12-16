@@ -1,0 +1,2 @@
+# Local milestone
+Verified public GitHub import, quality-only scan, SQLite persistence, repeat and comparison, release coverage rules, local guidance, synthetic three-tool examples and browser workflow. The bundled security and dependency checks do not apply to public repositories. Remote AI requests are implemented but only simulated provider failure and metadata minimization were tested. Docker unavailable, workflow unexecuted, no external release. Review model metadata, licensing choice and documentation before publishing. See 04-test for commands and outcomes.

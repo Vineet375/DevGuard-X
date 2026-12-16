@@ -1,0 +1,532 @@
+import { useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import {
+  Activity,
+  ArrowRight,
+  ChevronRight,
+  ExternalLink,
+  FolderGit2,
+  GitBranch,
+  History,
+  Play,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import {
+  Badge,
+  Distribution,
+  Empty,
+  Findings,
+  Heading,
+  Load,
+  ScanTable,
+  SearchBox,
+} from "./components";
+import {
+  active,
+  api,
+  date,
+  type Finding,
+  type Repo,
+  type Scan,
+  useData,
+} from "./data";
+
+export type Start = (id: number, repeat?: number) => void;
+export function Repositories({
+  add,
+  start,
+  remove,
+}: {
+  add: () => void;
+  start: Start;
+  remove: (r: Repo) => void;
+}) {
+  const state = useData<Repo[]>("/repositories", (rows) =>
+    rows.some((r) => r.latest && active(r.latest)),
+  );
+  const [q, set] = useState("");
+  if (!state.data) return <Load state={state} />;
+  const rows = state.data.filter((r) =>
+    r.slug.toLowerCase().includes(q.toLowerCase()),
+  );
+  return (
+    <>
+      <Heading
+        title="Repositories"
+        sub="Manage public snapshots and synthetic examples."
+      >
+        <button className="primary" onClick={add}>
+          <Plus />
+          Add repository
+        </button>
+      </Heading>
+      <section className="panel">
+        <div className="filters">
+          <SearchBox placeholder="Search repositories" value={q} set={set} />
+        </div>
+        {rows.length ? (
+          rows.map((r) => (
+            <div className="repo" key={r.id}>
+              <FolderGit2 />
+              <div className="grow">
+                <Link to={"/repositories/" + r.id}>
+                  {r.slug}
+                  <ChevronRight />
+                </Link>
+                <p>
+                  {r.branch} · {r.sha.slice(0, 8)} ·{" "}
+                  {r.latest ? date(r.latest.started) : "Never scanned"}
+                </p>
+              </div>
+              <Badge value={r.latest?.release?.status || r.latest?.status} />
+              <button
+                disabled={!!r.latest && active(r.latest)}
+                onClick={() => start(r.id)}
+              >
+                <Play />
+                Start scan
+              </button>
+              <button aria-label={"Delete " + r.slug} onClick={() => remove(r)}>
+                <Trash2 />
+              </button>
+            </div>
+          ))
+        ) : (
+          <Empty
+            text={
+              q
+                ? "No matching repositories"
+                : "Add a repository to start scanning."
+            }
+          />
+        )}
+      </section>
+    </>
+  );
+}
+export function Repository({ start }: { start: Start }) {
+  const { id } = useParams();
+  const state = useData<Repo>(
+    "/repositories/" + id,
+    (r) => !!r.latest && active(r.latest),
+  );
+  if (!state.data) return <Load state={state} />;
+  const r = state.data;
+  return (
+    <>
+      <Heading
+        title={r.slug}
+        sub={
+          r.demo
+            ? "Synthetic example · SHA-256 content digest"
+            : "Public GitHub · quality analysis only"
+        }
+      >
+        <button
+          className="primary"
+          disabled={!!r.latest && active(r.latest)}
+          onClick={() => start(r.id)}
+        >
+          <Play />
+          Start scan
+        </button>
+      </Heading>
+      <div className="panel info">
+        <code>
+          <GitBranch />
+          {r.branch} · {r.sha}
+        </code>
+        {r.url && (
+          <a href={r.url} target="_blank" rel="noreferrer">
+            GitHub <ExternalLink />
+          </a>
+        )}
+      </div>
+      {r.latest && (
+        <>
+          <Link className="panel info" to={"/scans/" + r.latest.id}>
+            Latest scan #{r.latest.id} · {r.latest.status}{" "}
+            <Badge value={r.latest.release?.status} />
+            <ArrowRight />
+          </Link>
+          {r.latest.finished && <Findings key={r.latest.id} id={r.latest.id} />}
+        </>
+      )}
+      <HistoryPage repo={id} key={r.latest?.status} />
+    </>
+  );
+}
+export function HistoryPage({
+  repo,
+  release = false,
+}: {
+  repo?: string;
+  release?: boolean;
+}) {
+  const [offset, page] = useState(0),
+    [q, set] = useState("");
+  const state = useData<Scan[]>(
+    "/scans?limit=25&offset=" + offset + (repo ? "&repo_id=" + repo : ""),
+    (rows) => rows.some(active),
+  );
+  if (!state.data) return <Load state={state} />;
+  const rows = state.data.filter((r) =>
+    [r.slug, r.sha, r.status, r.release?.status]
+      .join(" ")
+      .toLowerCase()
+      .includes(q.toLowerCase()),
+  );
+  return (
+    <>
+      {!repo && (
+        <Heading
+          title={release ? "Release readiness" : "Scan history"}
+          sub={
+            release
+              ? "Select a repository scan to inspect its policy checks."
+              : "Review snapshots, coverage and previous decisions."
+          }
+        />
+      )}
+      <section className="panel">
+        <h2>
+          <History />
+          {release ? "Release assessments" : "Scan history"}
+        </h2>
+        <div className="filters">
+          <SearchBox
+            value={q}
+            set={set}
+            placeholder="Filter this page by repository, commit or status"
+          />
+        </div>
+        <ScanTable rows={rows} release={release} />
+        <div className="filters">
+          <button disabled={!offset} onClick={() => page(offset - 25)}>
+            Previous
+          </button>
+          <span>Page {offset / 25 + 1}</span>
+          <button
+            disabled={state.data.length < 25}
+            onClick={() => page(offset + 25)}
+          >
+            Next
+          </button>
+        </div>
+      </section>
+      {release && <Method />}
+    </>
+  );
+}
+export function Results({
+  start,
+  release = false,
+}: {
+  start: Start;
+  release?: boolean;
+}) {
+  const { id } = useParams();
+  const state = useData<Scan>("/scans/" + id, active);
+  if (!state.data) return <Load state={state} />;
+  const s = state.data,
+    r = s.release;
+  return (
+    <>
+      <Heading
+        title={release ? "Release assessment" : "Scan #" + s.id}
+        sub={s.slug + " · " + date(s.started)}
+      >
+        <Link className="button" to={"/repositories/" + s.repo_id}>
+          <FolderGit2 />
+          Repository
+        </Link>
+        <button
+          className="primary"
+          disabled={active(s)}
+          onClick={() => start(s.repo_id, s.id)}
+        >
+          <RefreshCw />
+          Repeat scan
+        </button>
+      </Heading>
+      <div className="panel info">
+        <Badge value={s.status} />
+        <code>
+          {s.branch} · {s.sha}
+        </code>
+        <span>{s.files} Python files</span>
+      </div>
+      {s.error && <p className="problem">{s.error}</p>}
+      {active(s) ? (
+        <div role="status" className="panel empty">
+          <RefreshCw className="animate-spin" />
+          <h3>{s.status} · checking snapshot</h3>
+          <p>This page updates automatically.</p>
+        </div>
+      ) : (
+        r && (
+          <>
+            <Link
+              className="panel info"
+              to={(release ? "/scans/" : "/release/") + id}
+            >
+              <ShieldCheck />
+              {release ? "View scan results" : "Release readiness"}
+              <Badge value={r.status} />
+              <ArrowRight />
+            </Link>
+            <div className="metrics">
+              {["Overall", "Security", "Dependencies", "Code Quality"].map(
+                (k) => (
+                  <div className="metric panel" key={k}>
+                    <div>
+                      <span>{k}</span>
+                      <b>
+                        {r.scores[k] ?? "—"} <small>/ 100</small>
+                      </b>
+                    </div>
+                  </div>
+                ),
+              )}
+            </div>
+            {release ? (
+              <>
+                <section className="panel">
+                  <h2>
+                    <ShieldCheck />
+                    Policy checks
+                  </h2>
+                  {r.checks.map((c) => (
+                    <div className="repo" key={c.category}>
+                      <Badge value={c.status} />
+                      <div>
+                        <h3>{c.category}</h3>
+                        <p>{c.reason}</p>
+                      </div>
+                    </div>
+                  ))}
+                </section>
+                <Findings id={s.id} blockers />
+                <Method />
+              </>
+            ) : (
+              <>
+                <div className="split">
+                  <section className="panel">
+                    <h2>
+                      <Activity />
+                      Scanner coverage
+                    </h2>
+                    {s.executions?.map((x) => (
+                      <div key={x.scanner} className="repo">
+                        <div className="grow">
+                          <h3>
+                            {x.scanner}{" "}
+                            <small>
+                              {x.version} · {x.seconds}s
+                            </small>
+                          </h3>
+                          <p>{x.detail}</p>
+                        </div>
+                        <Badge value={x.status} />
+                      </div>
+                    ))}
+                    {!s.executions?.length && (
+                      <Empty text="No tools completed" />
+                    )}
+                  </section>
+                  <Distribution counts={r.counts} />
+                </div>
+                <Comparison id={s.id} />
+                <Findings id={s.id} />
+                <Method />
+              </>
+            )}
+          </>
+        )
+      )}
+    </>
+  );
+}
+
+export function Detail({ ai }: { ai: boolean }) {
+  const { id } = useParams();
+  const path = "/findings/" + id;
+  const state = useData<Finding>(path);
+  type Help = { text: string; source: string };
+  const [help, set] = useState<Help>(),
+    [busy, wait] = useState(false);
+  async function explain(generate: boolean) {
+    wait(true);
+    try {
+      set(await api<Help>(path + "/explanation?generate=" + generate, "POST"));
+    } catch {
+      set({ source: "Unavailable", text: "Check the backend and retry." });
+    } finally {
+      wait(false);
+    }
+  }
+  if (!state.data) return <Load state={state} />;
+  const f = state.data;
+  return (
+    <>
+      <Heading
+        title={f.title}
+        sub={f.scanner + " · " + f.rule + " · " + f.category}
+      >
+        <Link className="button" to={"/scans/" + f.scan_id}>
+          Scan #{f.scan_id}
+        </Link>
+      </Heading>
+      <section className="panel prose">
+        <Badge value={f.severity} /> Confidence ·{" "}
+        {f.confidence || "Not supplied"}
+        <h3>Technical description</h3>
+        <p>{f.description}</p>
+        <h3>
+          Evidence · {f.path}:{f.line}
+        </h3>
+        <pre>{f.evidence}</pre>
+        {f.fixes && (
+          <p>
+            Reported fixed versions · {f.fixes.join(", ") || "None supplied"}
+          </p>
+        )}
+        {f.reference && (
+          <a href={f.reference} target="_blank" rel="noreferrer">
+            Rule or advisory reference <ExternalLink />
+          </a>
+        )}
+        <p>Fingerprint · {f.fingerprint}</p>
+      </section>
+      <section className="panel prose">
+        <h3>Remediation and verification</h3>
+        <div className="actions">
+          <button disabled={busy} onClick={() => explain(false)}>
+            Show local guidance
+          </button>
+          {ai && (
+            <button disabled={busy} onClick={() => explain(true)}>
+              <Sparkles />
+              Explain with AI
+            </button>
+          )}
+        </div>
+        {busy ? (
+          <p>Preparing guidance…</p>
+        ) : (
+          help && (
+            <>
+              <h3>{help.source}</h3>
+              <p>{help.text}</p>
+            </>
+          )
+        )}
+      </section>
+    </>
+  );
+}
+export function Method() {
+  return (
+    <section className="panel prose">
+      <h3>Scoring and release policy</h3>
+      <p>
+        Each covered category starts at 100 and stops at zero. Deduct 40 per
+        critical, 25 high, 10 medium, 4 low, 1 informational and 8 unknown.
+        Bandit supplies severity. Ruff uses medium for undefined names or syntax
+        errors and low otherwise. Advisory severity stays unknown.
+      </p>
+      <p>
+        Overall health combines 45% security, 30% dependencies and 25% quality.
+        Missing coverage leaves overall health unscored and takes precedence.
+        High or critical security findings and any direct advisory block
+        release. Quality below 85 triggers a warning.
+      </p>
+      <p>
+        Review identified issues and repeat the scan after changes. Passing
+        checks cannot establish complete security.
+      </p>
+    </section>
+  );
+}
+export function Settings({ ai }: { ai: boolean }) {
+  return (
+    <>
+      <Heading title="Settings" sub="Local configuration and methodology." />
+      <section className="panel prose">
+        <h3>Analysis scope</h3>
+        <p>
+          Public GitHub snapshots · Python only, Ruff E4, E7, E9 and F rules
+          with isolated settings. Up to 400 files, 500 KB per file and 12 MB
+          downloaded.
+        </p>
+        <p>
+          Synthetic examples · Bandit, Ruff and pip-audit. Only the direct exact
+          pin is checked against PyPI. Network failures leave coverage
+          incomplete. No target code or package installation runs.
+        </p>
+        <h3>Explanations</h3>
+        <p>
+          {ai
+            ? "AI available on request. Only scanner, rule and severity are sent."
+            : "Local guidance enabled. Optional AI is unconfigured."}
+        </p>
+      </section>
+      <Method />
+    </>
+  );
+}
+
+function Comparison({ id }: { id: number }) {
+  const state = useData<null | {
+    previous: number;
+    tools: string[];
+    added: number;
+    persistent: number;
+    absent: number;
+    deltas: Record<string, number>;
+    prior: string;
+    current: string;
+  }>("/scans/" + id + "/comparison");
+  if (state.error) return <Load state={state} />;
+  const c = state.data;
+  if (!c) return null;
+  return (
+    <section className="panel prose">
+      <h3>
+        Changes since{" "}
+        <Link to={"/scans/" + c.previous}>scan #{c.previous}</Link>
+      </h3>
+      <p>
+        Release · {c.prior} → {c.current}
+      </p>
+      {c.tools.length ? (
+        <>
+          <p>
+            {c.tools.join(", ")} · {c.added} new · {c.persistent} persistent ·{" "}
+            {c.absent} no longer observed
+          </p>
+          {Object.keys(c.deltas).length > 0 && (
+            <p>
+              Score changes ·{" "}
+              {Object.entries(c.deltas)
+                .map(([k, v]) => k + " " + (v > 0 ? "+" : "") + v)
+                .join(" · ")}
+            </p>
+          )}
+          <p>
+            Only matching tool versions with completed runs are compared. File
+            moves and line changes affect fingerprints. Missing findings do not
+            establish a fix.
+          </p>
+        </>
+      ) : (
+        <p>No comparable scanner coverage.</p>
+      )}
+    </section>
+  );
+}

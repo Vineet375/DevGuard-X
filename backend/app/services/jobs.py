@@ -1,0 +1,66 @@
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import BoundedSemaphore, Lock
+
+from ..core import TOOLS
+from ..models import Repository, Scan, Session, now
+from ..scanners import execute
+from .policy import assess
+from .snapshots import Invalid, snapshot
+
+worker = ThreadPoolExecutor(max_workers=1)
+slots = BoundedSemaphore(4)
+lock = Lock()
+ACTIVE = ("Pending", "Running")
+
+
+def fail(scan, reason):
+    scan.status = "Failed"
+    scan.error = reason
+    scan.finished = now()
+    scan.release = assess([], [])
+
+
+def process(scan_id):
+    try:
+        with Session.begin() as db:
+            scan = db.get(Scan, scan_id)
+            scan.status = "Running"
+            repo = db.get(Repository, scan.repo_id)
+        runs = []
+        rows = []
+        with TemporaryDirectory(prefix="devguard-") as tmp:
+            folder = Path(tmp)
+            files = snapshot(repo, scan.sha, folder)
+            for tool in TOOLS:
+                result, items = execute(tool, folder, files, repo.demo)
+                runs.append(result)
+                for row in items:
+                    row.repo_id = repo.id
+                rows.extend(items)
+        with Session.begin() as db:
+            current = db.get(Scan, scan_id)
+            current.files = len(files)
+            current.executions = runs
+            current.findings = rows
+            current.release = assess(runs, rows)
+            count = sum(x.status == "Completed" for x in runs)
+            current.status = (
+                "Completed"
+                if count == len(TOOLS)
+                else "Partially completed"
+                if count
+                else "Failed"
+            )
+            current.finished = now()
+    except Exception as exc:
+        with Session.begin() as db:
+            fail(
+                db.get(Scan, scan_id),
+                str(exc)
+                if isinstance(exc, Invalid)
+                else "Snapshot or analysis failed. Check GitHub access, archive and tool limits.",
+            )
+    finally:
+        slots.release()
