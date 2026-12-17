@@ -22,6 +22,12 @@ def write(archive, name, data):
 
 def build():
     revision = git("rev-parse", "HEAD").decode().strip()
+    entries = git("ls-tree", "-rz", revision, "--", "evidence", *DOCUMENTS)
+    modes = {}
+    for entry in entries.split(b"\0"):
+        if entry:
+            metadata, name = entry.split(b"\t", 1)
+            modes[name.decode()] = metadata.split()[0]
     source = git("archive", "--format=zip", revision, "evidence", *DOCUMENTS)
     output = io.BytesIO()
     inventory = []
@@ -36,7 +42,7 @@ def build():
                 raise ValueError(
                     f"Unexpected evidence file: {path}. Review it before packaging."
                 )
-            if item.external_attr >> 16 & 0o170000 != 0o100000:
+            if modes.get(item.filename) not in {b"100644", b"100755"}:
                 raise ValueError(f"Expected a regular file: {path}")
             data = committed.read(item)
             write(archive, item.filename, data)
