@@ -1,0 +1,144 @@
+{
+  "site": "https://devguard-x.vercel.app",
+  "api": "https://devguard-x-api.onrender.com/api",
+  "started": "2026-12-17T14:58:30.865Z",
+  "scans": [
+    {
+      "slug": "synthetic/seeded",
+      "sha": "1a3f910a5a183ab7614d7af1103310eda421a40382e7633d982da79ff0a5cac3",
+      "files": 2,
+      "status": "Completed",
+      "executions": [
+        {
+          "id": 10,
+          "scanner": "Bandit",
+          "version": "1.9.4",
+          "status": "Completed",
+          "detail": "2 findings",
+          "seconds": 4.13
+        },
+        {
+          "id": 11,
+          "scanner": "Ruff",
+          "version": "0.17.7",
+          "status": "Completed",
+          "detail": "1 finding",
+          "seconds": 0.11
+        },
+        {
+          "id": 12,
+          "scanner": "pip-audit",
+          "version": "2.10.1",
+          "status": "Completed",
+          "detail": "5 findings",
+          "seconds": 11.89
+        }
+      ],
+      "release": {
+        "id": 4,
+        "scores": {
+          "Security": 71,
+          "Code Quality": 96,
+          "Dependencies": 60,
+          "Overall": 74
+        },
+        "checks": [
+          {
+            "category": "Security",
+            "status": "BLOCKED",
+            "reason": "Review high or critical security findings."
+          },
+          {
+            "category": "Code Quality",
+            "status": "PASSED",
+            "reason": "Quality is at least 85."
+          },
+          {
+            "category": "Dependencies",
+            "status": "BLOCKED",
+            "reason": "Review every reported direct dependency advisory."
+          }
+        ],
+        "counts": {
+          "Low": 2,
+          "High": 1,
+          "Unknown": 5
+        },
+        "status": "BLOCKED"
+      }
+    },
+    {
+      "slug": "synthetic/improved",
+      "sha": "e526161ae80683cf8a5900c3675357b0709f644daf7febe7f409f13a5f482d30",
+      "files": 2,
+      "status": "Completed",
+      "executions": [
+        {
+          "id": 13,
+          "scanner": "Bandit",
+          "version": "1.9.4",
+          "status": "Completed",
+          "detail": "0 findings",
+          "seconds": 3.91
+        },
+        {
+          "id": 14,
+          "scanner": "Ruff",
+          "version": "0.17.7",
+          "status": "Completed",
+          "detail": "0 findings",
+          "seconds": 0.07
+        },
+        {
+          "id": 15,
+          "scanner": "pip-audit",
+          "version": "2.10.1",
+          "status": "Completed",
+          "detail": "0 findings",
+          "seconds": 11.74
+        }
+      ],
+      "release": {
+        "id": 5,
+        "scores": {
+          "Security": 100,
+          "Code Quality": 100,
+          "Dependencies": 100,
+          "Overall": 100
+        },
+        "checks": [
+          {
+            "category": "Security",
+            "status": "PASSED",
+            "reason": "No high or critical findings."
+          },
+          {
+            "category": "Code Quality",
+            "status": "PASSED",
+            "reason": "Quality is at least 85."
+          },
+          {
+            "category": "Dependencies",
+            "status": "PASSED",
+            "reason": "No advisories returned for the checked pin."
+          }
+        ],
+        "counts": {},
+        "status": "PASSED"
+      }
+    }
+  ],
+  "pageErrors": 0,
+  "health": {
+    "status": "ok",
+    "mode": "demo",
+    "ai": false
+  },
+  "home": 200,
+  "anonymousImport": 403,
+  "sessionIsolation": true,
+  "localGuidance": true,
+  "mobileWidth": 390,
+  "mobileNavigation": true,
+  "finished": "2026-12-17T15:00:00.734Z"
+}

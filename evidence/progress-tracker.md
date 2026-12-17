@@ -14,3 +14,7 @@ The updated Vercel build now serves nested routes and reports missing configurat
 ## Live demo and ongoing collection · 17 December 2026
 
 Confirmed public health and dashboard connectivity. Recorded owner-observed counts and assessments separately in [deployment evidence](deployment/cloud-demo.md). The [evidence index](evidence-index.md) and generator are in place. Historical metadata gaps and final submission review remain open.
+
+## Owner workspace and production verification, 17 December 2026
+
+[Local and CI verification](sessions/DGX-20261217-02.md) passed. [Online demo](deployment/DGX-20261217-02/README.md) completed seeded and improved scans at 74 and 100. Render workspace rollout and private owner setup remain unverified.

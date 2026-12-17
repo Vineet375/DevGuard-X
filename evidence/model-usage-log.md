@@ -5,3 +5,5 @@ GitHub integration · 16 December 2026 · Codex desktop. Exact model identifier 
 Cloud preparation · 16 December 2026 · Codex desktop. Exact model identifier and reasoning effort pending human confirmation.
 
 Evidence protocol · 17 December 2026 · gpt-6.2-sol reported by the runtime. Reasoning effort and token counts unavailable. No model was selected in this turn.
+
+DGX-20261217-02, 17 December 2026. Codex, GPT-6 family. Exact variant, reasoning effort, selection reason and token usage unavailable.

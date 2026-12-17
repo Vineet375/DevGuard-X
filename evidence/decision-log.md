@@ -5,3 +5,5 @@ On 16 December 2026 the owner authorized normal pushes of verified milestones to
 Cloud preparation · Use a public Vite API origin, a separate Render demo process and private PostgreSQL schema. Keep local defaults and stored data separate. Hash per-tab random session values and scope demo records to each visitor. Enforce quotas and fixture-only operation server-side. A temporary PostgreSQL CI service allows container verification without production credentials.
 
 Evidence protocol · Preserve original artifacts and use references where sufficient. Generate a deterministic ZIP from committed evidence and documentation, with a byte limit and a Git trace. Review for secrets before publication.
+
+DGX-20261217-02. Chose an opt-in expiring owner capability over managed account provisioning for this limited workspace. Keep anonymous scans synthetic and use Ruff only for approved imports. Add per-execution coverage without altering old rows. Compare fingerprints conservatively across equivalent input scopes.
