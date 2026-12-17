@@ -13,6 +13,10 @@ test("real fixture through local UI", async ({ page }) => {
   await page.getByText(/B101 ·/).click();
   await page.getByText("Show local guidance").click();
   await expect(page.getByText("Local guidance", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Potential impact", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Verification", { exact: true })).toBeVisible();
   await page.getByText("Scan #1", { exact: true }).click();
   await page
     .locator("article")

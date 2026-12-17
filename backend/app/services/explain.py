@@ -15,18 +15,31 @@ def explain(row, generate):
             "Ruff": "Review the indicated expression against the linked Ruff rule. Correct the lint issue and check intended behavior.",
             "pip-audit": "Review the advisory and listed fixes. Check compatibility before changing the direct pin.",
             "Bandit": "Review the flagged operation and its inputs against the linked rule.",
-        }[row.scanner],
+        }[core.policy_tool(row.scanner)],
     )
     impact = {
         "Ruff": "This may obscure intent or hide a programming error.",
         "Bandit": "This pattern can weaken checks if the affected code is relied on for security.",
         "pip-audit": "The declared version matches an advisory. Reachability is unverified.",
-    }[row.scanner]
+    }[core.policy_tool(row.scanner)]
+    if row.rule == "F401":
+        impact = (
+            "An unused import adds noise and can trigger unintended module side effects."
+        )
+    verify = "Run the same profile again and compare coverage and the original location."
+    if core.policy_tool(row.scanner) == "pip-audit":
+        verify = (
+            "Check the upstream fix range and compatibility, then recheck the trusted lock."
+        )
     answer = {
+        "impact": impact,
+        "remediation": fallback,
+        "verification": verify,
+        "limitation": "Static evidence alone cannot confirm runtime impact. Check skipped inputs and compare matching profiles.",
         "source": "Local guidance",
         "text": f"{row.rule} · {impact} {fallback} Rerun {row.scanner} on the revised snapshot and compare coverage. Static evidence alone cannot confirm runtime impact.",
     }
-    if not generate or not core.AI:
+    if not generate or not core.AI or row.scanner == "PyPI":
         return answer
     # No source, free-form descriptions, paths, URLs or repository names cross this boundary.
     import re

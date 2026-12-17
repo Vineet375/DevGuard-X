@@ -9,6 +9,8 @@ import httpx
 
 from .. import access
 from ..core import DEMO, ROOT
+from .manifests import Inventory
+from .profiles import selected
 
 
 class Invalid(ValueError):
@@ -97,53 +99,25 @@ def digest(files):
 class Sources(dict):
     """Only Python entries are materialised. Manifests stay in memory."""
 
-    manifests = 0
-    pins = 0
-    unsupported = 0
+    def __init__(self):
+        super().__init__()
+        self.inventory = Inventory()
+        self.excluded = 0
 
-    def inventory(self, path, archive, entry):
-        name = path[-1].lower()
-        if not (
-            name
-            in {
-                "pyproject.toml",
-                "pipfile",
-                "pipfile.lock",
-                "poetry.lock",
-                "uv.lock",
-                "setup.py",
-                "setup.cfg",
-                "pdm.lock",
-            }
-            or (name.startswith("requirements") and name.endswith((".txt", ".in")))
-        ):
-            return
-        self.manifests += 1
-        if (
-            len(path) != 2
-            or name != "requirements.txt"
-            or entry.file_size > 32768
-            or self.manifests > 32
-        ):
-            self.unsupported += 1
-            return
-        pins = set()
-        for raw in archive.read(entry).splitlines():
-            line = raw.strip()
-            if not line or line.startswith(b"#"):
-                continue
-            if not re.fullmatch(
-                rb"[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,62}[a-zA-Z0-9])?==[0-9]{1,8}(?:\.[0-9]{1,8}){1,3}",
-                line,
-            ):
-                self.unsupported += 1
-                continue
-            package, version = line.lower().split(b"==")
-            pins.add((re.sub(rb"[-_.]+", b"-", package), version))
-        self.pins = len(pins)
+    @property
+    def manifests(self):
+        return self.inventory.count
+
+    @property
+    def pins(self):
+        return len(self.inventory.pins)
+
+    @property
+    def unsupported(self):
+        return sum(self.inventory.reasons.values())
 
 
-def extract(payload):
+def extract(payload, profile="full"):
     # Materialise only regular Python files under generated names, never archive paths.
     files = Sources()
     seen = set()
@@ -175,7 +149,11 @@ def extract(payload):
             seen.add(f.filename)
             if f.is_dir():
                 continue
-            files.inventory(parts, z, f)
+            path = "/".join(parts[1:])
+            if not path:
+                raise Invalid("Expected an archive root directory.")
+            if selected(path, profile):
+                files.inventory.add(path, z, f)
             if not f.filename.endswith(".py"):
                 continue
             path = "/".join(parts[1:])
@@ -197,7 +175,7 @@ def extract(payload):
     return files
 
 
-def snapshot(repo, sha, folder):
+def snapshot(repo, sha, folder, profile="full"):
     if DEMO:
         if repo.demo:
             if (
@@ -221,16 +199,17 @@ def snapshot(repo, sha, folder):
         slug = parse_url(repo.url)
         if not re.fullmatch("[0-9a-f]{40}", sha):
             raise Invalid("Invalid commit.")
-        files = extract(fetch(f"https://codeload.github.com/{slug}/zip/{sha}", 12_000_000))
+        files = extract(
+            fetch(f"https://codeload.github.com/{slug}/zip/{sha}", 12_000_000), profile
+        )
     mapping = Sources()
     if isinstance(files, Sources):
-        mapping.manifests, mapping.pins, mapping.unsupported = (
-            files.manifests,
-            files.pins,
-            files.unsupported,
-        )
+        mapping.inventory = files.inventory
     for i, (path, data) in enumerate(files.items()):
         if path.endswith(".py"):
+            if not selected(path, profile):
+                mapping.excluded += 1
+                continue
             local = f"source_{i:04}.py"
             (folder / local).write_bytes(data)
             mapping[local] = path

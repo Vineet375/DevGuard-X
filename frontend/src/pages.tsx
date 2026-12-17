@@ -30,12 +30,13 @@ import {
   api,
   date,
   type Finding,
+  type Profile,
   type Repo,
   type Scan,
   useData,
 } from "./data";
 
-export type Start = (id: number, repeat?: number) => void;
+export type Start = (id: number, repeat?: number, profile?: Profile) => void;
 export function Repositories({
   add,
   start,
@@ -125,7 +126,14 @@ export function Repositories({
     </>
   );
 }
-export function Repository({ start }: { start: Start }) {
+export function Repository({
+  start,
+  profiles,
+}: {
+  start: Start;
+  profiles: boolean;
+}) {
+  const [profile, setProfile] = useState<Profile>("full");
   const { id } = useParams();
   const state = useData<Repo>(
     "/repositories/" + id,
@@ -140,13 +148,29 @@ export function Repository({ start }: { start: Start }) {
         sub={
           r.demo
             ? "Synthetic example · SHA-256 content digest"
-            : "Public GitHub · quality analysis only"
+            : "Public GitHub · Python source and declared dependencies"
         }
       >
+        {!r.demo && profiles && (
+          <label>
+            Source profile{" "}
+            <select
+              value={profile}
+              onChange={(e) => setProfile(e.target.value as Profile)}
+            >
+              <option value="full">Full repository</option>
+              <option value="application">Application source</option>
+              <option value="tests">Test files</option>
+              <option value="fixtures">Demo fixtures</option>
+            </select>
+          </label>
+        )}
         <button
           className="primary"
           disabled={!!r.latest && active(r.latest)}
-          onClick={() => start(r.id)}
+          onClick={() =>
+            start(r.id, undefined, !r.demo && profiles ? profile : undefined)
+          }
         >
           <Play />
           Start scan
@@ -163,6 +187,13 @@ export function Repository({ start }: { start: Start }) {
           </a>
         )}
       </div>
+      {!r.demo && profiles && (
+        <p className="footnote">
+          Full includes every eligible Python file. Application excludes the
+          top-level demo folder and test paths. Test files include test folders
+          and conventional test names. Demo fixtures select only demo/.
+        </p>
+      )}
       {r.latest && (
         <>
           <Link className="panel info" to={"/scans/" + r.latest.id}>
@@ -275,8 +306,42 @@ export function Results({
         <code>
           {s.branch} · {s.sha}
         </code>
-        <span>{s.files} Python files</span>
+        {s.selection && (
+          <span>
+            Profile: {s.selection.profile} ({s.selection.config})
+          </span>
+        )}
+        <span>
+          {s.files} Python files
+          {s.selection?.excluded != null &&
+            " selected, " + s.selection.excluded + " excluded"}
+        </span>
       </div>
+      {s.selection?.inventory && (
+        <section className="panel prose">
+          <h3>Dependency inventory</h3>
+          <p>
+            {s.selection.inventory.manifests} recognised manifests &middot;{" "}
+            {s.selection.inventory.pins} unique numeric pins
+          </p>
+          {Object.entries(s.selection.inventory.reasons).map(([reason, n]) => (
+            <p key={reason}>
+              {n} &middot; {reason}
+            </p>
+          ))}
+          <p>
+            Use name==1.2.3 in requirements files or project.dependencies.
+            Inventory does not resolve transitive dependencies. Only DevGuard X
+            backend pins matching the deployed lock qualify for PyPI checks.
+          </p>
+        </section>
+      )}
+      {s.release?.status === "INCOMPLETE" && (
+        <p className="panel info">
+          Coverage is incomplete. Missing checks cannot establish a clean
+          release. Review available findings and skipped inputs.
+        </p>
+      )}
       {s.error && <p className="problem">{s.error}</p>}
       {active(s) ? (
         <div role="status" className="panel empty">
@@ -391,7 +456,14 @@ export function Detail({ ai }: { ai: boolean }) {
   const { id } = useParams();
   const path = "/findings/" + id;
   const state = useData<Finding>(path);
-  type Help = { text: string; source: string };
+  type Help = {
+    text: string;
+    source: string;
+    impact?: string;
+    remediation?: string;
+    verification?: string;
+    limitation?: string;
+  };
   const [help, set] = useState<Help>(),
     [busy, wait] = useState(false);
   async function explain(generate: boolean) {
@@ -443,7 +515,7 @@ export function Detail({ ai }: { ai: boolean }) {
           <button disabled={busy} onClick={() => explain(false)}>
             Show local guidance
           </button>
-          {ai && (
+          {ai && f.scanner !== "PyPI" && (
             <button disabled={busy} onClick={() => explain(true)}>
               <Sparkles />
               Explain with AI
@@ -456,7 +528,20 @@ export function Detail({ ai }: { ai: boolean }) {
           help && (
             <>
               <h3>{help.source}</h3>
-              <p>{help.text}</p>
+              {help.impact ? (
+                <>
+                  <h3>Potential impact</h3>
+                  <p>{help.impact}</p>
+                  <h3>Remediation</h3>
+                  <p>{help.remediation}</p>
+                  <h3>Verification</h3>
+                  <p>{help.verification}</p>
+                  <h3>Limitations</h3>
+                  <p>{help.limitation}</p>
+                </>
+              ) : (
+                <p>{help.text}</p>
+              )}
             </>
           )
         )}
@@ -549,6 +634,7 @@ function Comparison({ id }: { id: number }) {
     added: number;
     persistent: number;
     absent: number;
+    compatible?: boolean;
     resolved?: number;
     unknown?: number;
     previous_sha?: string;
@@ -573,6 +659,11 @@ function Comparison({ id }: { id: number }) {
         <p>
           {c.previous_sha.slice(0, 10)} &rarr; {c.current_sha?.slice(0, 10)}{" "}
           &middot; {c.unknown} unknown due to coverage or configuration
+        </p>
+      )}
+      {c.compatible === false && (
+        <p>
+          Profiles or configurations differ, or historical scope is unavailable.
         </p>
       )}
       {c.tools.length ? (

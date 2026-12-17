@@ -94,15 +94,13 @@ def budget_scan(db, repo):
         ):
             raise HTTPException(403, "Repository is outside the approved workspace.")
         cutoff = (datetime.now(UTC) - timedelta(days=1)).isoformat()
-        if (
-            db.scalar(
-                visible(db, Scan)
-                .with_only_columns(func.count(Scan.id))
-                .where(Scan.started >= cutoff)
-            )
-            >= 10
-            or db.scalar(visible(db, Scan).with_only_columns(func.count(Scan.id))) >= 50
-        ):
+        # Removing an approved slug must not refund its scan quota.
+        usage = (
+            select(func.count(Scan.id))
+            .join(Repository, Scan.repo_id == Repository.id)
+            .where(Repository.visitor == db.info["visitor"])
+        )
+        if db.scalar(usage.where(Scan.started >= cutoff)) >= 10 or db.scalar(usage) >= 50:
             raise HTTPException(
                 429,
                 "Owner limit reached. Ten per day and fifty stored scans per workspace.",

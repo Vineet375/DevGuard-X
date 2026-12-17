@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 if (process.argv[2] !== "--production-demo")
-  throw Error("Opt in with --production-demo to run two synthetic scans.");
+  throw Error("Opt in with --production-demo to run three synthetic scans.");
 const site = "https://devguard-x.vercel.app";
 const api = "https://devguard-x-api.onrender.com/api";
 const browser = await chromium.launch({ channel: "chrome" });
@@ -19,8 +19,9 @@ try {
   page.on("pageerror", () => report.pageErrors++);
   const health = await page.request.get(api + "/health", { timeout: 100000 });
   expect(health.status()).toBe(200);
-  const { status, mode, ai, revision, owner_enabled } = await health.json();
-  report.health = { status, mode, ai, revision, owner_enabled };
+  const { status, mode, ai, revision, owner_enabled, profiles } =
+    await health.json();
+  report.health = { status, mode, ai, revision, owner_enabled, profiles };
   expect(mode).toBe("demo");
   expect(ai).toBe(false);
   expect(revision).toMatch(/^[0-9a-f]{40}$/);
@@ -29,6 +30,12 @@ try {
   await page.getByText("API connected").waitFor({ timeout: 90000 });
   const choose = page.getByRole("button", { name: "Choose example" });
   await choose.waitFor();
+  if (owner_enabled) {
+    await page.getByRole("button", { name: "Owner sign in" }).click();
+    await page.getByLabel("Owner access key").waitFor();
+    report.ownerEntry = true;
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+  }
   const denied = await page.request.post(api + "/repositories", {
     headers: { "X-DevGuard-Session": randomBytes(32).toString("hex") },
     data: { url: "https://github.com/pallets/markupsafe" },
@@ -49,7 +56,15 @@ try {
     await page.getByRole("button", { name: label + " scan" }).click();
     const result = await (await finished).json();
     const { slug, sha, files, status, executions, release } = result;
-    report.scans.push({ slug, sha, files, status, executions, release });
+    report.scans.push({
+      slug,
+      sha,
+      files,
+      status,
+      executions,
+      release,
+      selection: result.selection,
+    });
     await page.getByText("Scanner coverage").waitFor();
     await expect(
       page.getByText(release.status, { exact: true }).first(),
@@ -75,6 +90,25 @@ try {
       await page.getByText("Show local guidance").click();
       await page.getByText("Local guidance", { exact: true }).waitFor();
       report.localGuidance = true;
+      await page.goto(link);
+      const comparison = page.waitForResponse(
+        async (r) =>
+          r.url().startsWith(api + "/scans/") &&
+          r.url().endsWith("/comparison") &&
+          r.status() === 200 &&
+          !!(await r.json()),
+        { timeout: 90000 },
+      );
+      await page.getByRole("button", { name: "Repeat scan" }).click();
+      report.comparison = await (await comparison).json();
+      await page.getByText(/resolved fingerprints/).waitFor();
+      expect(report.comparison.current_sha).toBe(sha);
+      expect(report.comparison.previous_sha).toBe(sha);
+      expect(report.comparison.persistent).toBeGreaterThan(0);
+      await page.screenshot({
+        path: output + "Comparison.png",
+        fullPage: true,
+      });
     }
     await page.goto(site + "/history");
     await page.getByText(slug, { exact: true }).first().waitFor();

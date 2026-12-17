@@ -33,6 +33,7 @@ import {
   signIn,
   signOut,
   type Health,
+  type Profile,
   type Repo,
   type Scan,
   useData,
@@ -110,15 +111,17 @@ function App() {
       wait(false);
     }
   }
-  async function scan(id: number, repeat?: number) {
-    const s = await api<Scan>(
-      "/repositories/" + id + "/scans" + (repeat ? "?repeat=" + repeat : ""),
-      "POST",
-    );
+  async function scan(id: number, repeat?: number, profile?: Profile) {
+    const query = repeat
+      ? "?repeat=" + repeat
+      : profile
+        ? "?profile=" + profile
+        : "";
+    const s = await api<Scan>("/repositories/" + id + "/scans" + query, "POST");
     go("/scans/" + s.id);
   }
-  function start(id: number, repeat?: number) {
-    if (!busy) action(() => scan(id, repeat));
+  function start(id: number, repeat?: number, profile?: Profile) {
+    if (!busy) action(() => scan(id, repeat, profile));
   }
   function add() {
     show("add");
@@ -317,7 +320,9 @@ function App() {
               />
               <Route
                 path="/repositories/:id"
-                element={<Repository start={start} />}
+                element={
+                  <Repository start={start} profiles={!!health.data.profiles} />
+                }
               />
               <Route path="/scans/:id" element={<Results start={start} />} />
               <Route path="/findings/:id" element={<Detail ai={ai} />} />
@@ -396,8 +401,12 @@ function App() {
             {!restricted && (
               <>
                 <p>
-                  Import a public GitHub repository for Python quality checks.
-                  Security and advisory checks are demo only.
+                  Enter a public GitHub repository with Python source. Scans use
+                  the default branch and include at most 400 Python files.
+                  Imported code receives Ruff checks and dependency inventory.
+                  Bandit runs only on bundled examples.
+                  {health.data?.profiles &&
+                    " PyPI checks are limited to DevGuard X's own backend lock."}
                 </p>
                 {owner && (
                   <p>Approved repositories · {approved.join(" or ")}</p>

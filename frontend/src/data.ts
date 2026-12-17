@@ -6,7 +6,18 @@ export interface Release {
   counts: Record<string, number>;
   checks: { category: string; status: string; reason: string }[];
 }
+export type Profile = "full" | "application" | "tests" | "fixtures";
 export interface Scan {
+  selection?: {
+    profile: Profile;
+    config: string;
+    excluded: number | null;
+    inventory: {
+      manifests: number;
+      pins: number;
+      reasons: Record<string, number>;
+    } | null;
+  } | null;
   id: number;
   repo_id: number;
   slug: string;
@@ -73,6 +84,7 @@ export interface Dashboard {
 export interface Health {
   ai: boolean;
   owner_enabled?: boolean;
+  profiles?: boolean;
   mode: "local" | "demo";
   status: "ok";
 }

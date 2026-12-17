@@ -10,7 +10,32 @@ from fastapi import HTTPException
 
 from . import core
 
-APPROVED = ("pallets/markupsafe", "Vineet375/DevGuard-X")
+PROJECT = "Vineet375/DevGuard-X"
+DEFAULTS = ("pallets/markupsafe", PROJECT)
+
+
+def configured(raw):
+    # Reject the entire extension on invalid input without taking down the demo.
+    names = list(DEFAULTS)
+    if not raw.strip() or len(raw) > 1400 or raw.count(",") >= 10:
+        return DEFAULTS
+    for entry in raw.split(","):
+        slug = entry.strip()
+        if (
+            not re.fullmatch(
+                r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?/[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,99}",
+                slug,
+            )
+            or "--" in slug.split("/")[0]
+            or slug.lower().endswith(".git")
+        ):
+            return DEFAULTS
+        if slug.lower() not in {name.lower() for name in names}:
+            names.append(slug)
+    return tuple(names)
+
+
+APPROVED = configured(os.getenv("DEVGUARD_APPROVED_REPOS", ""))
 
 
 def enabled():

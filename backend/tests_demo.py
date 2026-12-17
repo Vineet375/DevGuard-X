@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-from app import core, demo
+from app import access, core, demo
 from app.main import app
 from app.models import Repository, Session
 from app.services import snapshots
@@ -82,6 +82,21 @@ def check_owner(client, demo_headers):
                 assert (
                     client.post(owner_path + "/scans", headers=headers).status_code == 429
                 )
+            with patch.object(access, "APPROVED", access.configured("example/reviewed")):
+                extra = {"url": "https://github.com/example/reviewed"}
+                response = client.post(path, json=extra, headers=headers)
+                assert response.status_code == 201
+                extra_path = path + "/" + str(response.json()["id"])
+                assert client.get(extra_path, headers=demo_headers).status_code == 404
+                assert (
+                    client.post(path, json=extra, headers=demo_headers).status_code == 403
+                )
+                assert (
+                    "example/reviewed"
+                    in client.get(route, headers=headers).json()["approved"]
+                )
+            assert client.get(extra_path, headers=headers).status_code == 404
+            assert client.post(extra_path + "/scans", headers=headers).status_code == 404
             os.environ["DEVGUARD_OWNER_EXPIRES"] = str(int(time.time()) - 1)
             assert client.get(url, headers=headers).status_code == 401
             new_key = secrets.token_hex(32)

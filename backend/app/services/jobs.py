@@ -3,9 +3,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import BoundedSemaphore, Lock
 
+from ..access import PROJECT
 from ..core import TOOLS
 from ..models import Repository, Scan, Session, now
-from ..scanners import execute
+from ..scanners import execute, item, project_lock
 from .policy import assess
 from .snapshots import Invalid, snapshot
 
@@ -32,9 +33,17 @@ def process(scan_id):
         rows = []
         with TemporaryDirectory(prefix="devguard-") as tmp:
             folder = Path(tmp)
-            files = snapshot(repo, scan.sha, folder)
+            files = snapshot(repo, scan.sha, folder, scan.selection.profile)
             for tool in TOOLS:
-                result, items = execute(tool, folder, files, repo.demo)
+                if (
+                    tool == "pip-audit"
+                    and not repo.demo
+                    and repo.slug.lower() == PROJECT.lower()
+                    and scan.selection.profile in {"full", "application"}
+                ):
+                    result, items = project_lock.check(files.inventory, item)
+                else:
+                    result, items = execute(tool, folder, files, repo.demo)
                 runs.append(result)
                 for row in items:
                     row.repo_id = repo.id
@@ -42,6 +51,9 @@ def process(scan_id):
         with Session.begin() as db:
             current = db.get(Scan, scan_id)
             current.files = len(files)
+            current.selection.excluded = files.excluded
+            if not repo.demo:
+                current.selection.inventory = files.inventory.summary()
             current.executions = runs
             current.findings = rows
             current.release = assess(runs, rows)

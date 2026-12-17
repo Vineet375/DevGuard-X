@@ -33,6 +33,7 @@ def main():
         if run["finished"]:
             break
         time.sleep(1)
+    assert run["selection"]["profile"] == "full" and run["selection"]["excluded"] == 0
     statuses = {x["scanner"]: x["status"] for x in run["executions"]}
     print("Fixture executions", statuses)
     assert statuses["Ruff"] == statuses["Bandit"] == "Completed"

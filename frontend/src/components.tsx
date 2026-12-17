@@ -143,7 +143,7 @@ export function ScanTable({
               <td>
                 <code>
                   <GitCommitHorizontal />
-                  {s.sha.slice(0, 7)}
+                  {s.sha.slice(0, 7)} {s.selection?.profile}
                 </code>
               </td>
               <td>
@@ -237,6 +237,7 @@ export function Findings({
     (f) =>
       !blockers ||
       f.scanner === "pip-audit" ||
+      f.scanner === "PyPI" ||
       (f.scanner === "Bandit" && ["High", "Critical"].includes(f.severity)),
   );
   const rows = filter(all, q, filters);

@@ -1,6 +1,6 @@
 from collections import Counter
 
-from ..core import TOOLS
+from ..core import TOOLS, policy_tool
 from ..models import ReleaseAssessment
 
 PENALTIES = {
@@ -19,8 +19,13 @@ def assess(executions, findings):
     scores = {}
     checks = []
     for tool, category in TOOLS.items():
-        rows = [f for f in findings if f.scanner == tool]
-        ok = any(x.scanner == tool and x.status == "Completed" for x in executions)
+        rows = [f for f in findings if policy_tool(f.scanner) == tool]
+        ok = any(
+            policy_tool(x.scanner) == tool
+            and x.status == "Completed"
+            and (x.coverage is None or x.coverage.state == "Complete")
+            for x in executions
+        )
         score = max(0, 100 - sum(PENALTIES[f.severity] for f in rows)) if ok else None
         scores[category] = score
         state = "PASSED"
@@ -34,7 +39,7 @@ def assess(executions, findings):
         elif tool == "pip-audit" and rows:
             state, reason = (
                 "BLOCKED",
-                "Review every reported direct dependency advisory.",
+                "Review every reported dependency advisory.",
             )
         elif tool == "Ruff" and score < 85:
             state, reason = "WARNING", "Quality below 85. Review lint findings."
@@ -42,7 +47,7 @@ def assess(executions, findings):
             reason = {
                 "Ruff": "Quality is at least 85.",
                 "Bandit": "No high or critical findings.",
-                "pip-audit": "No advisories returned for the checked pin.",
+                "pip-audit": "No advisories returned for the checked pins.",
             }[tool]
         checks.append(dict(category=category, status=state, reason=reason))
         if (

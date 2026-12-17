@@ -17,4 +17,21 @@ The optional owner workspace uses a separate visitor namespace with a server-sid
 
 The execution_coverage table stores measured counts, scope digest, status and advisory check completion time. A successful fixture check may use pip-audit's cache, so the timestamp describes the check and cannot prove upstream freshness. Historical rows have no fabricated measurements. Syntax errors retain Ruff diagnostics with partial coverage. An empty or unusable archive fails before scanner execution. Incomplete assessments retain separate blocking checks. Duplicate fingerprints are counted once.
 
-Public repositories receive lint and manifest inventory only. The inventory counts unique exact numeric pins in a root requirements.txt up to 32 KiB using normalized names and two to four numeric version components. Other lines, nested files and recognised alternative manifests count as unsupported. No options, local paths, VCS references or index directives are followed. Absent recognised manifests are marked not applicable. Neither status satisfies mandatory dependency coverage. The demo checks exactly one direct numeric pin and preserves unknown advisory severity.
+## Profiles and dependency coverage
+
+Use the repository page to choose a profile, or send `profile` on POST /api/repositories/{id}/scans. Full is the default, including for list shortcuts. Bundled examples always use full. Repeat accepts no profile override and reuses the original SHA and profile with the current engine configuration. Older scans default to full on repeat but have no recorded profile to compare. The additive scan_selection table records profile, configuration revision (python-v2), excluded Python count and inventory totals. The history and results views expose the selection. A new profile or configuration makes the entire comparison unknown. Matching profiles still require matching completed tool versions and scope digests.
+
+| Profile | Paths |
+| --- | --- |
+| full | Every eligible Python file and recognised manifest |
+| application | All except tests and fixtures |
+| tests | test or tests directories, test_ and tests_ prefixes, _test.py suffix, test.py, tests.py, conftest.py |
+| fixtures | Top-level demo directory, including any nested tests |
+
+Paths are classified case-insensitively. Profile labels are path heuristics, never trust decisions. All archive limits and validation precede materialisation. A missing selection cannot earn a passing score. The original seeded F401 remains in full and fixture scans.
+
+Inventory accepts simple numeric pins of two to four version components in requirements*.txt, requirements*.in and requirements*.lock at any depth, and these file extensions inside requirements directories. It also accepts exact entries from static pyproject.toml project.dependencies arrays. Names are normalized for unique name/version counts. Unsupported lock formats, build and optional groups, non-exact versions, markers, indexes, recursive includes, VCS and local dependencies do not trigger resolution. Coverage includes skipped or malformed declaration counts. Limits are 24 recognised files, 32 KiB each, 128 KiB combined and 512 unique pins. No transitive graph is inferred.
+
+Third-party imports receive inventory only. For full and application scans of Vineet375/DevGuard-X, the PyPI adapter intersects backend/requirements.txt with the lock shipped in the running image. Only matching pins qualify. The [PyPI version JSON API](https://docs.pypi.org/api/json/) supplies advisory IDs, aliases and fixed versions. The adapter merges overlapping IDs for each version, keeps severity Unknown, and stores the completion time of successful lookups. It follows no redirects or repository-supplied endpoints. At most 64 requests, 750,000 bytes per response, 8 MB total, 256 findings, 3-second socket timeout and 25-second elapsed checks. Time or size limits, malformed replies and rate limiting stop further work. Earlier successful results remain visible. A partial set never earns a dependency score. Complete means every eligible pin in a single supported lock was checked with no skipped declarations. The remaining policy thresholds are unchanged.
+
+The synthetic examples still use pip-audit with a single bundled pin. A new fixture result may also come from its local cache. Findings retain rule, path, line, evidence and reference. Local guidance separates impact, remediation, verification and limitations.

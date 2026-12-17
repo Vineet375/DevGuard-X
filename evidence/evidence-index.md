@@ -21,3 +21,5 @@
 - 17 December 2026. [DGX-20261217-02](sessions/DGX-20261217-02.md) covers all eight stages for restricted owner access, Ruff coverage and conservative comparisons. [Project prompts](prompts/README.md) include the recovered attachments.
 
 - [Production acceptance DGX-20261217-02](deployment/DGX-20261217-02/README.md) includes screenshots, selected API responses and deployment limitations.
+
+- 17 December 2026. [DGX-20261217-03](sessions/DGX-20261217-03.md) covers all eight stages for approved repository access, analysis profiles and first-party dependency coverage. [Full prompt](prompts/DGX-20261217-03.md).

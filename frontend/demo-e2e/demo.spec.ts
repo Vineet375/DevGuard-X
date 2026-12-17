@@ -54,11 +54,14 @@ test("owner sign-in, URL validation and sign-out", async ({ page }) => {
       /[0-9a-f]{40}/,
       { timeout: 20000 },
     );
+    await page.getByLabel("Source profile").selectOption("application");
     await page.getByRole("button", { name: "Start scan" }).click();
     await expect(page.getByText("Scanner coverage")).toBeVisible({
       timeout: 60000,
     });
     await expect(page.getByText("INCOMPLETE", { exact: true })).toBeVisible();
+    await expect(page.getByText(/Profile: application/)).toBeVisible();
+    await expect(page.getByText("Dependency inventory")).toBeVisible();
     await expect(
       page.getByText("Unsupported", { exact: true }).first(),
     ).toBeVisible();
@@ -66,6 +69,7 @@ test("owner sign-in, URL validation and sign-out", async ({ page }) => {
     await expect(page.getByText(/resolved fingerprints/)).toBeVisible({
       timeout: 40000,
     });
+    await expect(page.getByText(/Profile: application/)).toBeVisible();
     await page.getByRole("button", { name: "Repeat scan" }).click();
     await expect(page.getByRole("alert")).toContainText("limit reached");
   } else await page.getByRole("button", { name: "Close", exact: true }).click();

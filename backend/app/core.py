@@ -65,3 +65,7 @@ MODEL = os.getenv("DEVGUARD_MODEL")
 KEY = None if DEMO else os.getenv("DEVGUARD_API_KEY")
 AI = bool(KEY and MODEL and PROVIDER in PROVIDERS)
 TOOLS = {"Bandit": "Security", "Ruff": "Code Quality", "pip-audit": "Dependencies"}
+
+
+def policy_tool(scanner):
+    return "pip-audit" if scanner == "PyPI" else scanner

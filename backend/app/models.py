@@ -72,9 +72,23 @@ class Scan(Base):
     finished = Column(String)
     error = Column(String)
     files = Column(Integer, default=0)
+    selection = relationship(
+        "Selection", uselist=False, passive_deletes="all", lazy="joined"
+    )
     executions = relationship("ScannerExecution", passive_deletes="all")
     findings = relationship("Finding", passive_deletes="all")
     release = relationship("ReleaseAssessment", uselist=False, passive_deletes="all")
+
+
+class Selection(Base):
+    __tablename__ = "scan_selection"
+    id = Column(Integer, primary_key=True)
+    scan_id = fk("scans")
+    __table_args__ = (UniqueConstraint("scan_id"),)
+    profile = Column(String, nullable=False)
+    config = Column(String, nullable=False)
+    excluded = Column(Integer)
+    inventory = Column(JSON)
 
 
 class ScannerExecution(Base):

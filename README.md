@@ -11,13 +11,13 @@ DevGuard X helps software developers identify security vulnerabilities, code-qua
 
 ## Current coverage
 
-Import a small public GitHub repository for Ruff quality analysis or use the two synthetic examples to exercise the full three-tool pipeline. Public release decisions remain INCOMPLETE because security and dependency checks are fixture-only.
+Import a small public GitHub repository for Ruff quality analysis or use the two synthetic examples to exercise the full three-tool pipeline. Full, application, test and fixture profiles report scope and exclusions. Imported repositories remain INCOMPLETE because Bandit is restricted. DevGuard X can also check matching backend lock pins against PyPI. Other imports receive manifest inventory only.
 
 ## Cloud demonstration
 
 The [Vercel frontend](https://devguard-x.vercel.app) requires a separately deployed API. See [connecting Vercel, Render and Supabase](docs/deployment.md) for the Blueprint, secret configuration, limits and verification steps. Set only `VITE_API_BASE_URL` on Vercel and redeploy. A missing public API address produces a configuration message. No browser outside loopback defaults to a local backend.
 
-Render runs a restricted demo. Visitors can scan the bundled examples and view their own session history. Anonymous URL imports, deletion and external AI are disabled. An [optional owner workspace](docs/deployment.md#optional-owner-workspace) accepts two approved GitHub snapshots for Ruff. Imported dependency declarations are inventory only. Release scores stay unavailable when mandatory checks are missing. Local development retains GitHub quality analysis and SQLite.
+Render runs a restricted demo. Visitors can scan the bundled examples and view their own session history. Anonymous URL imports, deletion and external AI are disabled. An [optional owner workspace](docs/deployment.md#optional-owner-workspace) accepts two default GitHub repositories plus explicitly approved additions for Ruff. See [profiles and dependency coverage](docs/architecture.md#profiles-and-dependency-coverage). Release scores stay unavailable when mandatory checks are missing. Local development retains GitHub quality analysis and SQLite.
 
 ## Windows quick start
 

@@ -5,6 +5,7 @@ COPY backend/requirements.txt .
 RUN python -m pip install --no-cache-dir -r requirements.txt && python -m pip check \
     && useradd -m devguard && mkdir .data && chown devguard .data
 COPY backend/app backend/app
+COPY backend/requirements.txt backend/requirements.txt
 COPY demo demo
 WORKDIR /opt/devguard/backend
 USER devguard

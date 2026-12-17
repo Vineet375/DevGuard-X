@@ -9,11 +9,12 @@ from sqlalchemy.orm import selectinload
 
 from . import access, core, demo
 from . import schemas as s
-from .models import Finding, Repository, Scan, Session
+from .models import Finding, Repository, Scan, Selection, Session
 from .services import jobs
 from .services import snapshots as source
 from .services.explain import explain
 from .services.policy import PENALTIES, WEIGHTS
+from .services.profiles import CONFIG, Profile
 
 router = APIRouter(prefix="/api")
 
@@ -57,6 +58,7 @@ def health():
     return dict(
         status="ok",
         owner_enabled=access.enabled(),
+        profiles=True,
         revision=core.REVISION,
         mode=core.MODE,
         ai=core.AI,
@@ -163,9 +165,17 @@ def delete(id: int, db: DB):
 
 
 @router.post("/repositories/{id}/scans", status_code=202)
-def start(id: int, db: DB, repeat: int | None = None) -> s.Summary:
+def start(
+    id: int, db: DB, repeat: int | None = None, profile: Profile | None = None
+) -> s.Summary:
     repo = get(db, Repository, id)
     check_idle(db, id)
+    if (repeat is not None and profile is not None) or (
+        repo.demo and profile not in {None, "full"}
+    ):
+        raise HTTPException(
+            422, "Repeat preserves its original profile. Bundled scans use full coverage."
+        )
     if db.info.get("owner") and not demo.owner_scans.allow():
         raise HTTPException(429, "Owner scan limit reached. Retry in a minute.")
     head = None
@@ -190,6 +200,7 @@ def start(id: int, db: DB, repeat: int | None = None) -> s.Summary:
             if old.repo_id != id:
                 raise HTTPException(422, "Scan belongs to a different repository.")
             branch, sha = old.branch, old.sha
+            profile = old.selection.profile if old.selection else "full"
         elif repo.demo:
             branch, sha = repo.branch, repo.sha
         else:
@@ -200,7 +211,13 @@ def start(id: int, db: DB, repeat: int | None = None) -> s.Summary:
         if not jobs.slots.acquire(False):
             raise HTTPException(429, "Scan queue full. Retry later.")
         try:
-            scan = Scan(repo_id=id, slug=repo.slug, branch=branch, sha=sha)
+            scan = Scan(
+                repo_id=id,
+                slug=repo.slug,
+                branch=branch,
+                sha=sha,
+                selection=Selection(profile=profile or "full", config=CONFIG),
+            )
             db.add(scan)
             db.commit()
             dto = s.Summary.model_validate(scan)
@@ -300,7 +317,17 @@ def compare(id: int, db: DB):
             if x.status == "Completed" and x.coverage and x.coverage.state == "Complete"
         }
 
-    common = {tool for tool, _, _ in covered(current) & covered(previous)}
+    compatible = bool(
+        current.selection
+        and previous.selection
+        and current.selection.profile == previous.selection.profile
+        and current.selection.config == previous.selection.config
+    )
+    common = (
+        {tool for tool, _, _ in covered(current) & covered(previous)}
+        if compatible
+        else set()
+    )
 
     def keys(scan):
         return {x.fingerprint for x in scan.findings if x.scanner in common}
@@ -314,11 +341,14 @@ def compare(id: int, db: DB):
             prior is not None
             and score is not None
             and previous.files == current.files
-            and (key in [core.TOOLS[x] for x in common] or len(common) == 3)
+            and (
+                key in [core.TOOLS[core.policy_tool(x)] for x in common] or len(common) == 3
+            )
         ):
             deltas[key] = score - prior
     return dict(
         previous=previous.id,
+        compatible=compatible,
         previous_sha=previous.sha,
         current_sha=current.sha,
         resolved=len(old - new),

@@ -42,7 +42,16 @@ class Execution(Record):
     seconds: float
 
 
+class Selection(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    profile: str
+    config: str
+    excluded: int | None
+    inventory: dict | None
+
+
 class Summary(Record):
+    selection: Selection | None
     repo_id: int
     slug: str
     sha: str

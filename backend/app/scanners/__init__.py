@@ -8,7 +8,7 @@ import time
 from importlib.metadata import version
 from pathlib import Path
 
-from ..core import TOOLS
+from ..core import TOOLS, policy_tool
 from ..models import Coverage, Finding, ScannerExecution, now
 from ..services.snapshots import fixture
 
@@ -77,7 +77,7 @@ def item(
     identity = [tool, path, rule, line, extra.get("package")]
     return Finding(
         scanner=tool,
-        category=TOOLS[tool],
+        category=TOOLS[policy_tool(tool)],
         path=path,
         line=line,
         rule=rule,
@@ -161,7 +161,8 @@ def ruff(folder, files, demo):
             msg,
             "Medium" if code in {"F821", "invalid-syntax", "syntax"} else "Low",
             f"{code} at column {r['location']['column']}: {msg}",
-            "https://docs.astral.sh/ruff/rules/",
+            "https://docs.astral.sh/ruff/rules/"
+            + {"F401": "unused-import/", "F821": "undefined-name/"}.get(code, ""),
         )
 
 
@@ -252,7 +253,7 @@ def execute(tool, folder, files, demo):
                         "No recognised Python manifest. Dependency coverage unavailable."
                     )
                 raise Incomplete(
-                    f"Inventory only. {files.manifests} manifests, {files.unsupported} unsupported files or lines. Advisory lookup is fixture-only."
+                    f"Inventory only. {files.manifests} manifests, {files.unsupported} unsupported files or lines. Third-party repositories receive no advisory lookup."
                 )
             raise Incomplete("Security checks are limited to bundled examples.")
         if not eligible:
