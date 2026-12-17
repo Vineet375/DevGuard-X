@@ -86,6 +86,24 @@ class ScannerExecution(Base):
     detail = Column(String)
     seconds = Column(JSON)
     version = Column(String)
+    coverage = relationship("Coverage", uselist=False, passive_deletes="all")
+
+
+class Coverage(Base):
+    # Additive table. Historical executions have no coverage measurements.
+    __tablename__ = "execution_coverage"
+    id = Column(Integer, primary_key=True)
+    execution_id = fk("executions")
+    __table_args__ = (UniqueConstraint("execution_id"),)
+    state = Column(String, nullable=False)
+    units = Column(String, nullable=False)
+    eligible = Column(Integer, nullable=False)
+    analysed = Column(Integer, nullable=False)
+    skipped = Column(Integer, nullable=False)
+    findings = Column(Integer, nullable=False)
+    scope = Column(String, nullable=False)
+    source = Column(String)
+    checked = Column(String)
 
 
 class Finding(Base):

@@ -3,6 +3,22 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 scripts/build_evidence.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DevGuard-X-draft
+          path: dist/evidence/*.zip
+          if-no-files-found: error
+          retention-days: 7
+
   local:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -15,6 +31,7 @@ jobs:
         with:
           node-version: "24"
       - run: python -m pip install -r backend/requirements.txt
+      - run: python -m pip check
       - run: python -m pytest backend/tests -q
       - run: ruff check backend scripts
       - run: npm ci
@@ -57,6 +74,7 @@ jobs:
           docker restart api
           ready
           test "$(docker exec pg psql -U postgres -Atc 'SELECT count(*) FROM devguard_demo.scans')" = 1
+          test "$(docker exec pg psql -U postgres -Atc 'SELECT count(*) FROM devguard_demo.execution_coverage')" = 3
           test "$(docker exec pg psql -U postgres -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 0
       - name: Show startup diagnostics
         if: failure()

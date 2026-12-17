@@ -17,7 +17,7 @@ Import a small public GitHub repository for Ruff quality analysis or use the two
 
 The [Vercel frontend](https://devguard-x.vercel.app) requires a separately deployed API. See [connecting Vercel, Render and Supabase](docs/deployment.md) for the Blueprint, secret configuration, limits and verification steps. Set only `VITE_API_BASE_URL` on Vercel and redeploy. A missing public API address produces a configuration message. No browser outside loopback defaults to a local backend.
 
-Render runs a restricted demo. Visitors can scan the bundled examples and view their own session history. Server-side controls disable repository URL imports, deletion and external AI. Local development retains GitHub quality analysis and SQLite.
+Render runs a restricted demo. Visitors can scan the bundled examples and view their own session history. Anonymous URL imports, deletion and external AI are disabled. An [optional owner workspace](docs/deployment.md#optional-owner-workspace) accepts two approved GitHub snapshots for Ruff. Imported dependency declarations are inventory only. Release scores stay unavailable when mandatory checks are missing. Local development retains GitHub quality analysis and SQLite.
 
 ## Windows quick start
 

@@ -560,6 +560,7 @@ pre {
   width: 6px;
   height: 6px;
 }
+.complete,
 .passed,
 .completed {
   background: #12362f;
@@ -572,6 +573,8 @@ pre {
   color: #ff8499;
 }
 .warning,
+.partial,
+.unsupported,
 .incomplete,
 .medium,
 .partially,

@@ -24,6 +24,16 @@ export interface Scan {
     seconds: number;
     status: string;
     detail: string;
+    coverage?: {
+      state: string;
+      eligible: number;
+      analysed: number;
+      skipped: number;
+      findings: number;
+      units: string;
+      source: string | null;
+      checked: string | null;
+    } | null;
   }[];
 }
 export interface Repo {
@@ -62,20 +72,41 @@ export interface Dashboard {
 }
 export interface Health {
   ai: boolean;
+  owner_enabled?: boolean;
   mode: "local" | "demo";
   status: "ok";
 }
 let demoMode = false;
+let ownerKey = "";
+export function signOut() {
+  ownerKey = "";
+}
+export async function signIn(key: string) {
+  if (!demoMode || !/^[a-f0-9]{64}$/.test(key))
+    throw Error("Enter a valid owner access key.");
+  const { approved } = await api<{ approved: string[] }>(
+    "/workspace",
+    "GET",
+    undefined,
+    key,
+  );
+  ownerKey = key;
+  return approved;
+}
 export async function api<T>(
   path: string,
   method = "GET",
   body?: unknown,
+  candidate?: string,
 ): Promise<T> {
   if (endpoint.error) throw Error(endpoint.error);
   const headers = new Headers();
   if (body) headers.set("Content-Type", "application/json");
-  if (demoMode && path !== "/health")
-    headers.set("X-DevGuard-Session", visitorKey());
+  if (demoMode && path !== "/health") {
+    const key = candidate || ownerKey;
+    if (key) headers.set("Authorization", "Bearer " + key);
+    else headers.set("X-DevGuard-Session", visitorKey());
+  }
   let res: Response;
   try {
     res = await fetch(endpoint.base + "/api" + path, {

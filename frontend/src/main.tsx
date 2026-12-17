@@ -28,7 +28,15 @@ import {
 } from "lucide-react";
 import { docsUrl, endpoint } from "./config";
 import { Load } from "./components";
-import { api, type Health, type Repo, type Scan, useData } from "./data";
+import {
+  api,
+  signIn,
+  signOut,
+  type Health,
+  type Repo,
+  type Scan,
+  useData,
+} from "./data";
 import { Overview } from "./overview";
 import {
   Detail,
@@ -51,12 +59,22 @@ const nav = [
 function App() {
   const [collapsed, toggle] = useState(false),
     [menu, open] = useState(false);
-  const [modal, show] = useState<"add" | Repo | null>(null),
+  const [modal, show] = useState<"add" | "login" | Repo | null>(null),
     [error, problem] = useState(""),
     [busy, wait] = useState(false);
   const [rev, refresh] = useState(0);
   const health = useData<Health>("/health");
-  const restricted = health.data?.mode === "demo";
+  const [approved, setApproved] = useState<string[]>([]);
+  const owner = approved.length > 0;
+  const cloud = health.data?.mode === "demo";
+  const restricted = cloud && !owner;
+  function leave() {
+    signOut();
+    setApproved([]);
+    show(null);
+    go("/");
+    reload();
+  }
   const dialog = useRef<HTMLDialogElement>(null);
   const go = useNavigate(),
     location = useLocation();
@@ -177,18 +195,22 @@ function App() {
             <Monitor />
             <div>
               <strong>
-                {restricted
-                  ? "Public demo"
-                  : health.data
-                    ? "Local workspace"
-                    : "Workspace"}
+                {owner
+                  ? "Owner workspace"
+                  : restricted
+                    ? "Public demo"
+                    : health.data
+                      ? "Local workspace"
+                      : "Workspace"}
               </strong>
               <p>
-                {restricted
-                  ? "Synthetic examples"
-                  : health.data
-                    ? "Single user"
-                    : "Awaiting API"}
+                {owner
+                  ? "Approved repositories"
+                  : restricted
+                    ? "Synthetic examples"
+                    : health.data
+                      ? "Single user"
+                      : "Awaiting API"}
               </p>
             </div>
           </div>
@@ -228,16 +250,32 @@ function App() {
           </button>
         </header>
         <article aria-busy={busy}>
+          {owner && (
+            <div className="panel info">
+              <strong>Owner workspace</strong> Approved GitHub repositories
+              only. Refresh requires sign-in.
+              <button disabled={busy} onClick={leave}>
+                Return to demo
+              </button>
+            </div>
+          )}
           {restricted && (
             <p className="panel info" role="status">
               <strong>Public demo</strong> Synthetic examples only. History is
               scoped to this browser session. Imports, deletion and external AI
               are disabled.
+              {health.data?.owner_enabled && (
+                <button disabled={busy} onClick={() => show("login")}>
+                  Owner sign in
+                </button>
+              )}
             </p>
           )}
           {busy && (
             <div className="working" role="status">
-              Working…
+              {modal === "add" && !restricted
+                ? "Checking repository metadata..."
+                : "Working..."}
             </div>
           )}
           {!modal && error && (
@@ -246,7 +284,12 @@ function App() {
             </p>
           )}
           {!health.data ? (
-            <Load state={health} />
+            <>
+              <Load state={health} />
+              {!health.error && (
+                <p role="status">The free API may take a moment to wake up.</p>
+              )}
+            </>
           ) : (
             <Routes key={location.pathname + rev}>
               <Route
@@ -255,6 +298,7 @@ function App() {
                   <Overview
                     restricted={restricted}
                     add={add}
+                    owner={owner}
                     demo={() => demo("seeded")}
                   />
                 }
@@ -266,6 +310,7 @@ function App() {
                     restricted={restricted}
                     add={add}
                     start={start}
+                    owner={owner}
                     remove={show}
                   />
                 }
@@ -284,7 +329,9 @@ function App() {
               />
               <Route
                 path="/settings"
-                element={<Settings restricted={restricted} ai={ai} />}
+                element={
+                  <Settings owner={owner} restricted={restricted} ai={ai} />
+                }
               />
               <Route
                 path="*"
@@ -306,7 +353,42 @@ function App() {
         >
           <X />
         </button>
-        {modal === "add" ? (
+        {modal === "login" ? (
+          <>
+            <h1 id="modalTitle">Owner sign in</h1>
+            <p>
+              Use your private key on a trusted device. It stays in memory until
+              you leave or refresh.
+            </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const key = String(
+                  new FormData(e.currentTarget).get("key") || "",
+                );
+                e.currentTarget.reset();
+                action(async () => {
+                  setApproved(await signIn(key));
+                  go("/");
+                });
+              }}
+            >
+              <label>
+                Owner access key
+                <input
+                  name="key"
+                  type="password"
+                  autoComplete="off"
+                  required
+                  maxLength={64}
+                />
+              </label>
+              <button className="primary" disabled={busy}>
+                Enter workspace
+              </button>
+            </form>
+          </>
+        ) : modal === "add" ? (
           <>
             <h1 id="modalTitle">
               {restricted ? "Run demo scan" : "Add repository"}
@@ -317,10 +399,25 @@ function App() {
                   Import a public GitHub repository for Python quality checks.
                   Security and advisory checks are demo only.
                 </p>
+                {owner && (
+                  <p>Approved repositories · {approved.join(" or ")}</p>
+                )}
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    const url = new FormData(e.currentTarget).get("url");
+                    const url = String(
+                      new FormData(e.currentTarget).get("url") || "",
+                    ).trim();
+                    if (
+                      !/^https:\/\/github\.com\/[a-z0-9-]+\/[a-z0-9_.-]+\/?$/i.test(
+                        url,
+                      )
+                    ) {
+                      problem(
+                        "Use https://github.com/owner/repository without credentials or query parameters.",
+                      );
+                      return;
+                    }
                     action(async () => {
                       const repo = await api<Repo>("/repositories", "POST", {
                         url,
@@ -340,27 +437,31 @@ function App() {
                   </label>
                   <button disabled={busy} className="primary">
                     <Plus />
-                    Import repository
+                    {busy ? "Importing..." : "Import repository"}
                   </button>
                 </form>
-                <hr />
+                {!owner && <hr />}
               </>
             )}
-            <h3>Synthetic examples</h3>
-            <p>
-              Run all three tools on bundled fixtures. Advisory lookup requires
-              PyPI access.
-            </p>
-            <div className="actions">
-              <button disabled={busy} onClick={() => demo("seeded")}>
-                <FlaskConical />
-                Seeded scan
-              </button>
-              <button disabled={busy} onClick={() => demo("improved")}>
-                <ShieldCheck />
-                Improved scan
-              </button>
-            </div>
+            {!owner && (
+              <>
+                <h3>Synthetic examples</h3>
+                <p>
+                  Run all three tools on bundled fixtures. Advisory lookup
+                  requires PyPI access.
+                </p>
+                <div className="actions">
+                  <button disabled={busy} onClick={() => demo("seeded")}>
+                    <FlaskConical />
+                    Seeded scan
+                  </button>
+                  <button disabled={busy} onClick={() => demo("improved")}>
+                    <ShieldCheck />
+                    Improved scan
+                  </button>
+                </div>
+              </>
+            )}
           </>
         ) : (
           modal && (

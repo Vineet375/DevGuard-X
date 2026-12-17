@@ -21,7 +21,20 @@ class Assessment(Record):
     status: str
 
 
+class Coverage(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    state: Literal["Complete", "Partial", "Failed", "Unsupported", "Not applicable"]
+    units: str
+    eligible: int
+    analysed: int
+    skipped: int
+    findings: int
+    source: str | None
+    checked: str | None
+
+
 class Execution(Record):
+    coverage: Coverage | None
     scanner: str
     version: str
     status: str

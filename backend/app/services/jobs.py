@@ -50,7 +50,7 @@ def process(scan_id):
                 "Completed"
                 if count == len(TOOLS)
                 else "Partially completed"
-                if count
+                if count or rows
                 else "Failed"
             )
             current.finished = now()

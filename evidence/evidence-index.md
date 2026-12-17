@@ -17,3 +17,5 @@
 - 17 December 2026. Confirmed public API health and frontend connectivity. Added ongoing evidence collection and a draft pack generator. See [session DGX-20261217-01](sessions/DGX-20261217-01.md).
 
 [Prompts](prompts/README.md) · [Response references](responses/README.md) · [Metrics](metrics/README.md) · [Model usage](model-usage-log.md) · [Capabilities](capabilities-log.md) · [Decisions](decision-log.md) · [Progress](progress-tracker.md)
+
+- 17 December 2026. [DGX-20261217-02](sessions/DGX-20261217-02.md) covers all eight stages for restricted owner access, Ruff coverage and conservative comparisons. [Project prompts](prompts/README.md) include the recovered attachments.

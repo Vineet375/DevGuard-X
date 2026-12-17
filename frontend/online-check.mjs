@@ -1,0 +1,106 @@
+// Explicit, low-volume production acceptance. Never run in CI or as a keep-alive.
+import { chromium, expect } from "@playwright/test";
+import { randomBytes } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+if (process.argv[2] !== "--production-demo")
+  throw Error("Opt in with --production-demo to run two synthetic scans.");
+const site = "https://devguard-x.vercel.app";
+const api = "https://devguard-x-api.onrender.com/api";
+const browser = await chromium.launch({ channel: "chrome" });
+const output = fileURLToPath(new URL("./test-results/", import.meta.url));
+mkdirSync(output, { recursive: true });
+const report = { site, api, started: new Date(), scans: [], pageErrors: 0 };
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 980 },
+  });
+  page.on("pageerror", () => report.pageErrors++);
+  const health = await page.request.get(api + "/health", { timeout: 100000 });
+  expect(health.status()).toBe(200);
+  const { status, mode, ai, revision, owner_enabled } = await health.json();
+  report.health = { status, mode, ai, revision, owner_enabled };
+  expect(mode).toBe("demo");
+  expect(ai).toBe(false);
+  expect(revision).toMatch(/^[0-9a-f]{40}$/);
+  report.home = (await page.goto(site)).status();
+  expect(report.home).toBe(200);
+  await page.getByText("API connected").waitFor({ timeout: 90000 });
+  const choose = page.getByRole("button", { name: "Choose example" });
+  await choose.waitFor();
+  const denied = await page.request.post(api + "/repositories", {
+    headers: { "X-DevGuard-Session": randomBytes(32).toString("hex") },
+    data: { url: "https://github.com/pallets/markupsafe" },
+  });
+  report.anonymousImport = denied.status();
+  expect(report.anonymousImport).toBe(403);
+  for (const label of ["Seeded", "Improved"]) {
+    await choose.click();
+    await expect(page.getByLabel("GitHub URL")).toHaveCount(0);
+    const finished = page.waitForResponse(
+      async (r) =>
+        r.url().startsWith(api + "/scans/") &&
+        /\/scans\/\d+$/.test(r.url()) &&
+        r.status() === 200 &&
+        !!(await r.json()).finished,
+      { timeout: 90000 },
+    );
+    await page.getByRole("button", { name: label + " scan" }).click();
+    const result = await (await finished).json();
+    const { slug, sha, files, status, executions, release } = result;
+    report.scans.push({ slug, sha, files, status, executions, release });
+    await page.getByText("Scanner coverage").waitFor();
+    await expect(
+      page.getByText(release.status, { exact: true }).first(),
+    ).toBeVisible();
+    expect(executions).toHaveLength(3);
+    for (const x of executions) expect(x.coverage).toBeTruthy();
+    await page.locator("article table, article .empty").first().waitFor();
+    await page.screenshot({ path: output + label + ".png", fullPage: true });
+    const link = page.url();
+    await page.reload();
+    await page.getByText("Scanner coverage").waitFor();
+    if (label === "Seeded") {
+      const other = await browser.newPage();
+      await other.goto(link);
+      await other.getByText("Record not found.").waitFor();
+      report.sessionIsolation = true;
+      await other.close();
+      await page.getByPlaceholder("Search findings").fill("B101");
+      await page
+        .getByText(/B101 ·/)
+        .first()
+        .click();
+      await page.getByText("Show local guidance").click();
+      await page.getByText("Local guidance", { exact: true }).waitFor();
+      report.localGuidance = true;
+    }
+    await page.goto(site + "/history");
+    await page.getByText(slug, { exact: true }).first().waitFor();
+    await page.goto(site);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByText("synthetic/improved").first().waitFor();
+  report.mobileWidth = await page.evaluate(() => document.body.scrollWidth);
+  expect(report.mobileWidth).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: output + "Mobile.png", fullPage: true });
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.locator("nav").getByText("Release readiness").click();
+  await page.getByText("synthetic/improved").first().waitFor();
+  report.mobileNavigation = true;
+  expect(report.pageErrors).toBe(0);
+  report.finished = new Date();
+  console.log(
+    "Production demo passed",
+    report.scans.map((s) => [
+      s.slug,
+      s.status,
+      s.release.status,
+      s.release.scores.Overall,
+    ]),
+  );
+} finally {
+  writeFileSync(output + "online.json", JSON.stringify(report, null, 2) + "\n");
+  await browser.close();
+}

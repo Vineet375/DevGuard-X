@@ -15,6 +15,7 @@ WEIGHTS = {"Security": 0.45, "Code Quality": 0.25, "Dependencies": 0.30}
 
 
 def assess(executions, findings):
+    findings = list({f.fingerprint or i: f for i, f in enumerate(findings)}.values())
     scores = {}
     checks = []
     for tool, category in TOOLS.items():
@@ -44,6 +45,24 @@ def assess(executions, findings):
                 "pip-audit": "No advisories returned for the checked pin.",
             }[tool]
         checks.append(dict(category=category, status=state, reason=reason))
+        if (
+            not ok
+            and rows
+            and (
+                tool == "pip-audit"
+                or (
+                    tool == "Bandit"
+                    and any(f.severity in {"Critical", "High"} for f in rows)
+                )
+            )
+        ):
+            checks.append(
+                dict(
+                    category=category,
+                    status="BLOCKED",
+                    reason="Blocking findings remain despite incomplete coverage.",
+                )
+            )
     states = {c["status"] for c in checks}
     decision = next(
         s for s in ["INCOMPLETE", "BLOCKED", "WARNING", "PASSED"] if s in states

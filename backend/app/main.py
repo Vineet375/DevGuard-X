@@ -69,7 +69,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=core.ORIGINS,
     allow_methods=["POST", "GET"] if core.DEMO else ["POST", "GET", "DELETE"],
-    allow_headers=["Content-Type", "X-DevGuard-Session"],
+    allow_headers=["Content-Type", "X-DevGuard-Session", "Authorization"],
     allow_credentials=False,
 )
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=core.HOSTS)

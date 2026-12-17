@@ -29,3 +29,49 @@ test("production build, demo API and separate sessions", async ({
   await expect(page.getByText("synthetic/seeded")).toBeVisible();
   await expect(page.getByRole("button", { name: /Delete/ })).toHaveCount(0);
 });
+
+test("owner sign-in, URL validation and sign-out", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Owner sign in" }).click();
+  await page.getByLabel("Owner access key").fill(process.env.DGX_TEST_KEY!);
+  await page.getByRole("button", { name: "Enter workspace" }).click();
+  await page.getByRole("button", { name: "Add repository" }).click();
+  await expect(page.getByText("Seeded scan")).toHaveCount(0);
+  await page.getByLabel("GitHub URL").fill("https://example.org/org/repo");
+  await page.getByRole("button", { name: "Import repository" }).click();
+  await expect(page.getByRole("alert")).toContainText("Use https://github.com");
+  await page
+    .getByLabel("GitHub URL")
+    .fill("https://github.com/unapproved/project");
+  await page.getByRole("button", { name: "Import repository" }).click();
+  await expect(page.getByRole("alert")).toContainText("approved list");
+  if (process.env.DGX_LIVE_QUALITY === "1") {
+    await page
+      .getByLabel("GitHub URL")
+      .fill("https://github.com/pallets/markupsafe");
+    await page.getByRole("button", { name: "Import repository" }).click();
+    await expect(page.locator("article code").first()).toHaveText(
+      /[0-9a-f]{40}/,
+      { timeout: 20000 },
+    );
+    await page.getByRole("button", { name: "Start scan" }).click();
+    await expect(page.getByText("Scanner coverage")).toBeVisible({
+      timeout: 60000,
+    });
+    await expect(page.getByText("INCOMPLETE", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("Unsupported", { exact: true }).first(),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Repeat scan" }).click();
+    await expect(page.getByText(/resolved fingerprints/)).toBeVisible({
+      timeout: 40000,
+    });
+    await page.getByRole("button", { name: "Repeat scan" }).click();
+    await expect(page.getByRole("alert")).toContainText("limit reached");
+  } else await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Return to demo" }).click();
+  await expect(
+    page.getByRole("button", { name: "Choose example" }),
+  ).toBeVisible();
+  await expect(page.getByText("pallets/markupsafe")).toHaveCount(0);
+});

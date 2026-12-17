@@ -12,6 +12,8 @@ MODE = os.getenv("DEVGUARD_MODE", "demo" if RENDER else "local")
 if MODE not in {"local", "demo"} or (RENDER and MODE != "demo"):
     raise RuntimeError("Use DEVGUARD_MODE=demo on Render.")
 DEMO = MODE == "demo"
+_revision = os.getenv("RENDER_GIT_COMMIT", "")
+REVISION = _revision if RENDER and re.fullmatch("[0-9a-f]{40}", _revision) else None
 DATA = Path(os.getenv("DEVGUARD_DATA", ROOT / ".data")).resolve()
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 if RENDER and not DATABASE_URL:

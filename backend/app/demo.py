@@ -1,4 +1,4 @@
-"""Guardrails for the single-worker, anonymous, fixture-only service."""
+"""Guardrails for the single-worker, restricted service."""
 
 import hashlib
 import re
@@ -10,7 +10,7 @@ from threading import Lock
 from fastapi import HTTPException
 from sqlalchemy import delete, func, select
 
-from . import core
+from . import access, core
 from .models import Repository, Scan
 
 
@@ -35,6 +35,8 @@ requests = Budget(300)
 health_checks = Budget(120)
 scans = Budget(8)
 imports = Budget(20)
+owner_imports = Budget(3)
+owner_scans = Budget(2)
 
 
 def visitor(request):
@@ -49,11 +51,15 @@ def visible(db, model):
     query = select(model)
     if not core.DEMO:
         return query
-    scope = (
-        (Repository.visitor == db.info["visitor"])
-        & Repository.demo.in_(("seeded", "improved"))
-        & Repository.url.is_(None)
-    )
+    scope = Repository.visitor == db.info["visitor"]
+    if db.info.get("owner"):
+        scope &= (
+            Repository.demo.is_(None)
+            & Repository.url.is_not(None)
+            & Repository.slug.in_(access.APPROVED)
+        )
+    else:
+        scope &= Repository.demo.in_(("seeded", "improved")) & Repository.url.is_(None)
     if model is Repository:
         return query.where(scope)
     return query.where(model.repo_id.in_(select(Repository.id).where(scope)))
@@ -65,16 +71,48 @@ def prepare_import(db):
     cutoff = (datetime.now(UTC) - timedelta(days=1)).isoformat()
     active = select(Scan.repo_id).where(Scan.finished.is_(None))
     db.execute(
-        delete(Repository).where(Repository.created < cutoff, Repository.id.not_in(active))
+        delete(Repository).where(
+            Repository.demo.in_(("seeded", "improved")),
+            Repository.created < cutoff,
+            Repository.id.not_in(active),
+        )
     )
-    if db.scalar(select(func.count(Repository.id))) >= 200:
+    if (
+        db.scalar(select(func.count(Repository.id)).where(Repository.demo.is_not(None)))
+        >= 200
+    ):
         raise HTTPException(429, "Demo storage is at capacity. Try again later.")
 
 
 def budget_scan(db, repo):
-    if not repo.demo or repo.url or repo.demo not in {"seeded", "improved"}:
+    if db.info.get("owner"):
+        if (
+            not access.enabled()
+            or not access.approved(repo.slug)
+            or repo.demo
+            or not repo.url
+        ):
+            raise HTTPException(403, "Repository is outside the approved workspace.")
+        cutoff = (datetime.now(UTC) - timedelta(days=1)).isoformat()
+        if (
+            db.scalar(
+                visible(db, Scan)
+                .with_only_columns(func.count(Scan.id))
+                .where(Scan.started >= cutoff)
+            )
+            >= 10
+            or db.scalar(visible(db, Scan).with_only_columns(func.count(Scan.id))) >= 50
+        ):
+            raise HTTPException(
+                429,
+                "Owner limit reached. Ten per day and fifty stored scans per workspace.",
+            )
+    elif not repo.demo or repo.url or repo.demo not in {"seeded", "improved"}:
         raise HTTPException(403, "Only bundled examples are available.")
-    if db.scalar(select(func.count(Scan.id)).where(Scan.repo_id == repo.id)) >= 5:
+    if (
+        not db.info.get("owner")
+        and db.scalar(select(func.count(Scan.id)).where(Scan.repo_id == repo.id)) >= 5
+    ):
         raise HTTPException(429, "The demo allows five scans per example in this session.")
     if not scans.allow():
         raise HTTPException(429, "Demo scan limit reached. Retry in a minute.")

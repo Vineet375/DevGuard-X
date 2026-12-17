@@ -67,11 +67,13 @@ function StackArt() {
 export function Overview({
   add,
   demo,
+  owner,
   restricted,
 }: {
   restricted: boolean;
   add: () => void;
   demo: () => void;
+  owner: boolean;
 }) {
   const state = useData<Dashboard>("/dashboard", (d) => d.latest.some(active));
   if (!state.data) return <Load state={state} />;
@@ -143,14 +145,23 @@ export function Overview({
               <StackArt />
               <div>
                 <h3>Run your first scan</h3>
-                <p>
-                  Explore real scanner results with a synthetic Python
-                  repository.
-                </p>
-                <button onClick={demo}>
-                  <FlaskConical />
-                  Run demo scan
-                </button>
+                {owner ? (
+                  <p>
+                    Import an approved Python repository to inspect quality and
+                    coverage.
+                  </p>
+                ) : (
+                  <>
+                    <p>
+                      Explore real scanner results with a synthetic Python
+                      repository.
+                    </p>
+                    <button onClick={demo}>
+                      <FlaskConical />
+                      Run demo scan
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           ) : (

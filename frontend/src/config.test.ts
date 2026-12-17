@@ -1,6 +1,6 @@
 import { describe, test, expect, vi, afterEach } from "vitest";
 import { resolveApi, endpoint } from "./config";
-import { api } from "./data";
+import { api, signIn, signOut } from "./data";
 const production = "devguard-x.vercel.app";
 describe("API configuration", () => {
   test("only local pages default to the local API", () => {
@@ -51,4 +51,40 @@ test("network and proxy errors are explicit", async () => {
   );
   await expect(api("/health")).rejects.toThrow(/Cannot reach/);
   await expect(api("/health")).rejects.toThrow(/unexpected response/);
+});
+
+test("owner key is never mixed with demo identity or included in health", async () => {
+  Object.assign(endpoint, resolveApi("https://example.org", production));
+  const seen: Headers[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, options: RequestInit) => {
+      seen.push(new Headers(options.headers));
+      return Response.json(
+        url.endsWith("/health")
+          ? { mode: "demo", status: "ok" }
+          : { approved: ["example/name"] },
+      );
+    }),
+  );
+  await api("/health");
+  await signIn("a".repeat(64));
+  await api("/dashboard");
+  await api("/health");
+  signOut();
+  await api("/dashboard");
+  expect(seen.map((h) => h.has("Authorization"))).toEqual([
+    false,
+    true,
+    true,
+    false,
+    false,
+  ]);
+  expect(seen.map((h) => h.has("X-DevGuard-Session"))).toEqual([
+    false,
+    false,
+    false,
+    false,
+    true,
+  ]);
 });

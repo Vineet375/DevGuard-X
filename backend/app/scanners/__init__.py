@@ -9,7 +9,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 from ..core import TOOLS
-from ..models import Finding, ScannerExecution
+from ..models import Coverage, Finding, ScannerExecution, now
 from ..services.snapshots import fixture
 
 
@@ -233,23 +233,69 @@ def execute(tool, folder, files, demo):
     start = time.monotonic()
     result = ScannerExecution(scanner=tool, status="Completed", version="unavailable")
     findings = []
+    dependency = tool == "pip-audit"
+    eligible = (1 if demo else getattr(files, "pins", 0)) if dependency else len(files)
+    # Include configuration revision and the entire path set. Counts alone cannot
+    # establish comparable coverage after a file is renamed or replaced.
+    paths = ["requirements.txt"] if dependency else sorted(files.values())
+    scope = hashlib.sha256(json.dumps(["v1", tool, paths]).encode()).hexdigest()
+    state = "Complete"
+    analysed = 0
     try:
-        if tool != "Ruff" and not demo:
-            raise Incomplete("Available only for bundled synthetic examples.")
         result.version = version(tool)
+        if not demo and tool != "Ruff":
+            state = "Unsupported"
+            if dependency:
+                if not getattr(files, "manifests", 0):
+                    state = "Not applicable"
+                    raise Incomplete(
+                        "No recognised Python manifest. Dependency coverage unavailable."
+                    )
+                raise Incomplete(
+                    f"Inventory only. {files.manifests} manifests, {files.unsupported} unsupported files or lines. Advisory lookup is fixture-only."
+                )
+            raise Incomplete("Security checks are limited to bundled examples.")
+        if not eligible:
+            state = "Not applicable"
+            raise Incomplete("No eligible inputs.")
         adapter = {"Ruff": ruff, "Bandit": bandit, "pip-audit": audit}[tool]
-        findings = list(adapter(folder, files, demo))
+        findings = list(
+            {row.fingerprint: row for row in adapter(folder, files, demo)}.values()
+        )
         if len(findings) > 1500:
-            raise Incomplete("Too many findings for this local run.")
+            raise Incomplete("Finding limit exceeded.")
+        analysed = eligible
         result.detail = "1 finding" if len(findings) == 1 else f"{len(findings)} findings"
+        if tool == "Ruff":
+            invalid = {
+                row.path for row in findings if row.rule in {"invalid-syntax", "syntax"}
+            }
+            if invalid:
+                analysed -= len(invalid)
+                result.status, state = "Incomplete", "Partial"
+                result.detail = "Syntax errors limited lint coverage. Diagnostics retained."
     except Incomplete as e:
+        if state == "Complete":
+            state = "Failed"
         result.status = "Incomplete"
         result.detail = str(e)
         findings = []
     except Exception:
-        result.status = "Failed"
+        result.status, state = "Failed", "Failed"
         result.detail = (
             "Tool unavailable or invalid output. Check installation and network."
         )
+        findings = []
+    result.coverage = Coverage(
+        state=state,
+        units="pins" if dependency else "files",
+        eligible=eligible,
+        analysed=analysed,
+        skipped=eligible - analysed,
+        findings=len(findings),
+        scope=scope,
+        source="PyPI via pip-audit" if dependency and demo else None,
+        checked=now() if dependency and analysed else None,
+    )
     result.seconds = round(time.monotonic() - start, 2)
     return result, findings

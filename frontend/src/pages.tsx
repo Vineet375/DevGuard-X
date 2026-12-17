@@ -40,12 +40,14 @@ export function Repositories({
   add,
   start,
   remove,
+  owner,
   restricted,
 }: {
   restricted: boolean;
   add: () => void;
   start: Start;
   remove: (r: Repo) => void;
+  owner: boolean;
 }) {
   const state = useData<Repo[]>("/repositories", (rows) =>
     rows.some((r) => r.latest && active(r.latest)),
@@ -62,7 +64,9 @@ export function Repositories({
         sub={
           restricted
             ? "Choose a bundled example to scan."
-            : "Manage public snapshots and synthetic examples."
+            : owner
+              ? "Import an approved GitHub repository."
+              : "Manage public snapshots and synthetic examples."
         }
       >
         <button className="primary" onClick={add}>
@@ -96,7 +100,7 @@ export function Repositories({
                 <Play />
                 Start scan
               </button>
-              {!restricted && (
+              {!restricted && !owner && (
                 <button
                   aria-label={"Delete " + r.slug}
                   onClick={() => remove(r)}
@@ -314,7 +318,7 @@ export function Results({
                     Policy checks
                   </h2>
                   {r.checks.map((c) => (
-                    <div className="repo" key={c.category}>
+                    <div className="repo" key={c.category + c.status}>
                       <Badge value={c.status} />
                       <div>
                         <h3>{c.category}</h3>
@@ -340,12 +344,29 @@ export function Results({
                           <h3>
                             {x.scanner}{" "}
                             <small>
-                              {x.version} · {x.seconds}s
+                              {x.status} &middot; {x.version} · {x.seconds}s
                             </small>
                           </h3>
                           <p>{x.detail}</p>
+                          {x.coverage && (
+                            <>
+                              <p>
+                                {x.coverage.analysed} of {x.coverage.eligible}{" "}
+                                {x.coverage.units} analysed &middot;{" "}
+                                {x.coverage.skipped} skipped &middot;{" "}
+                                {x.coverage.findings} findings
+                              </p>
+                              {x.coverage.source && (
+                                <p>
+                                  {x.coverage.source}
+                                  {x.coverage.checked &&
+                                    " checked " + date(x.coverage.checked)}
+                                </p>
+                              )}
+                            </>
+                          )}
                         </div>
-                        <Badge value={x.status} />
+                        <Badge value={x.coverage?.state ?? x.status} />
                       </div>
                     ))}
                     {!s.executions?.length && (
@@ -467,10 +488,12 @@ export function Method() {
   );
 }
 export function Settings({
+  owner,
   ai,
   restricted,
 }: {
   ai: boolean;
+  owner: boolean;
   restricted: boolean;
 }) {
   return (
@@ -480,11 +503,19 @@ export function Settings({
         sub={
           restricted
             ? "Restricted public demonstration."
-            : "Local configuration and methodology."
+            : owner
+              ? "Owner workspace limits and methodology."
+              : "Local configuration and methodology."
         }
       />
       <section className="panel prose">
         <h3>Analysis scope</h3>
+        {owner && (
+          <p>
+            Two scan starts per minute, ten per day and fifty stored scans.
+            Return to demo to run synthetic examples.
+          </p>
+        )}
         {!restricted && (
           <p>
             Public GitHub snapshots · Python only, Ruff E4, E7, E9 and F rules
@@ -501,8 +532,8 @@ export function Settings({
         <p>
           {ai
             ? "AI available on request. Only scanner, rule and severity are sent."
-            : restricted
-              ? "Only local guidance is available in this demo."
+            : restricted || owner
+              ? "Only local guidance is available in the cloud."
               : "Local guidance enabled. Optional AI is unconfigured."}
         </p>
       </section>
@@ -518,6 +549,10 @@ function Comparison({ id }: { id: number }) {
     added: number;
     persistent: number;
     absent: number;
+    resolved?: number;
+    unknown?: number;
+    previous_sha?: string;
+    current_sha?: string;
     deltas: Record<string, number>;
     prior: string;
     current: string;
@@ -534,11 +569,17 @@ function Comparison({ id }: { id: number }) {
       <p>
         Release · {c.prior} → {c.current}
       </p>
+      {c.previous_sha && (
+        <p>
+          {c.previous_sha.slice(0, 10)} &rarr; {c.current_sha?.slice(0, 10)}{" "}
+          &middot; {c.unknown} unknown due to coverage or configuration
+        </p>
+      )}
       {c.tools.length ? (
         <>
           <p>
             {c.tools.join(", ")} · {c.added} new · {c.persistent} persistent ·{" "}
-            {c.absent} no longer observed
+            {c.resolved ?? c.absent} resolved fingerprints
           </p>
           {Object.keys(c.deltas).length > 0 && (
             <p>
@@ -549,9 +590,9 @@ function Comparison({ id }: { id: number }) {
             </p>
           )}
           <p>
-            Only matching tool versions with completed runs are compared. File
-            moves and line changes affect fingerprints. Missing findings do not
-            establish a fix.
+            Only completed runs with matching versions, settings and paths are
+            compared. File moves and line changes affect fingerprints. Missing
+            findings do not establish a fix.
           </p>
         </>
       ) : (

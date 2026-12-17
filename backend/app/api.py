@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
-from . import core, demo
+from . import access, core, demo
 from . import schemas as s
 from .models import Finding, Repository, Scan, Session
 from .services import jobs
@@ -21,7 +21,9 @@ router = APIRouter(prefix="/api")
 def session(request: Request):
     with Session() as db:
         if core.DEMO:
-            db.info["visitor"] = demo.visitor(request)
+            owner = access.owner(request)
+            db.info["owner"] = bool(owner)
+            db.info["visitor"] = owner or demo.visitor(request)
         yield db
 
 
@@ -53,19 +55,35 @@ def health():
         except Exception:
             raise HTTPException(503, "Database unavailable.") from None
     return dict(
-        status="ok", mode=core.MODE, ai=core.AI, weights=WEIGHTS, penalties=PENALTIES
+        status="ok",
+        owner_enabled=access.enabled(),
+        revision=core.REVISION,
+        mode=core.MODE,
+        ai=core.AI,
+        weights=WEIGHTS,
+        penalties=PENALTIES,
     )
+
+
+@router.get("/workspace")
+def workspace(db: DB):
+    if not db.info.get("owner"):
+        raise HTTPException(403, "Owner access required.")
+    return dict(approved=access.APPROVED)
 
 
 @router.post("/repositories", status_code=201)
 def create(body: s.Import, db: DB) -> s.Repo:
     # Keep demo expiry and capacity checks atomic with respect to starting a scan.
-    with jobs.lock if core.DEMO else nullcontext():
+    with jobs.lock if core.DEMO and not db.info.get("owner") else nullcontext():
         return import_repository(body, db)
 
 
 def import_repository(body: s.Import, db: Session) -> s.Repo:
-    if core.DEMO:
+    if db.info.get("owner"):
+        if not body.url or body.demo:
+            raise HTTPException(403, "Use an approved public GitHub URL.")
+    elif core.DEMO:
         if body.url is not None or not body.demo:
             raise HTTPException(403, "Public demo accepts only bundled examples.")
         demo.prepare_import(db)
@@ -73,6 +91,12 @@ def import_repository(body: s.Import, db: Session) -> s.Repo:
         raise HTTPException(422, "Provide one GitHub URL or one synthetic example.")
     try:
         slug = "synthetic/" + body.demo if body.demo else source.parse_url(body.url)
+        if db.info.get("owner"):
+            slug = access.approved(slug)
+            if not slug:
+                raise HTTPException(403, "Choose a repository from the approved list.")
+            if not demo.owner_imports.allow():
+                raise HTTPException(429, "Import limit reached. Retry in a minute.")
         if db.scalar(
             demo.visible(db, Repository).where(func.lower(Repository.slug) == slug.lower())
         ):
@@ -80,6 +104,7 @@ def import_repository(body: s.Import, db: Session) -> s.Repo:
         if body.demo:
             branch, sha = "fixture", source.digest(source.fixture(body.demo))
         else:
+            db.rollback()
             branch, sha = source.github_head(slug)
     except source.Invalid as exc:
         raise HTTPException(422, str(exc)) from None
@@ -139,6 +164,22 @@ def delete(id: int, db: DB):
 
 @router.post("/repositories/{id}/scans", status_code=202)
 def start(id: int, db: DB, repeat: int | None = None) -> s.Summary:
+    repo = get(db, Repository, id)
+    check_idle(db, id)
+    if db.info.get("owner") and not demo.owner_scans.allow():
+        raise HTTPException(429, "Owner scan limit reached. Retry in a minute.")
+    head = None
+    if repeat is None and not repo.demo:
+        slug = repo.slug
+        db.rollback()
+        try:
+            head = source.github_head(slug)
+        except Exception:
+            raise HTTPException(
+                502, "Could not refresh HEAD. Try repeating an existing scan."
+            ) from None
+    else:
+        db.rollback()
     with jobs.lock:
         repo = get(db, Repository, id)
         check_idle(db, id)
@@ -152,12 +193,9 @@ def start(id: int, db: DB, repeat: int | None = None) -> s.Summary:
         elif repo.demo:
             branch, sha = repo.branch, repo.sha
         else:
-            try:
-                branch, sha = source.github_head(repo.slug)
-            except Exception:
-                raise HTTPException(
-                    502, "Could not refresh HEAD. Try repeating an existing scan."
-                ) from None
+            if not head or repo.slug != slug:
+                raise HTTPException(409, "Repository changed. Refresh and retry.")
+            branch, sha = head
             repo.branch, repo.sha = branch, sha
         if not jobs.slots.acquire(False):
             raise HTTPException(429, "Scan queue full. Retry later.")
@@ -256,9 +294,13 @@ def compare(id: int, db: DB):
         return None
 
     def covered(scan):
-        return {(x.scanner, x.version) for x in scan.executions if x.status == "Completed"}
+        return {
+            (x.scanner, x.version, x.coverage.scope)
+            for x in scan.executions
+            if x.status == "Completed" and x.coverage and x.coverage.state == "Complete"
+        }
 
-    common = {tool for tool, _ in covered(current) & covered(previous)}
+    common = {tool for tool, _, _ in covered(current) & covered(previous)}
 
     def keys(scan):
         return {x.fingerprint for x in scan.findings if x.scanner in common}
@@ -277,6 +319,17 @@ def compare(id: int, db: DB):
             deltas[key] = score - prior
     return dict(
         previous=previous.id,
+        previous_sha=previous.sha,
+        current_sha=current.sha,
+        resolved=len(old - new),
+        unknown=len(
+            {
+                x.fingerprint
+                for s in (current, previous)
+                for x in s.findings
+                if x.scanner not in common
+            }
+        ),
         tools=sorted(common),
         added=len(new - old),
         persistent=len(old & new),

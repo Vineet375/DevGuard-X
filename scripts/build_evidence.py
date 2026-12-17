@@ -60,7 +60,21 @@ def build():
         raise SystemExit(
             f"Evidence ZIP is {output.tell():,} bytes. Review a smaller set before submitting."
         )
-    return revision, output.getvalue()
+    data = output.getvalue()
+    with ZipFile(io.BytesIO(data)) as check:
+        if check.testzip() or set(check.namelist()) != set(modes) | {
+            "MANIFEST.txt",
+            "git-history.txt",
+        }:
+            raise ValueError("Incomplete or corrupt evidence pack.")
+        entries = check.read("MANIFEST.txt").decode().splitlines()
+        if entries[0] != "Git revision " + revision or len(entries) != len(modes) + 1:
+            raise ValueError("Wrong revision or inventory length.")
+        for entry in entries[1:]:
+            digest, name = entry.split("  ", 1)
+            if hashlib.sha256(check.read(name)).hexdigest() != digest:
+                raise ValueError(f"Inventory mismatch: {name}")
+    return revision, data
 
 
 def main():
@@ -69,6 +83,10 @@ def main():
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"DevGuard-X-Evidence-{revision[:12]}.zip"
     path.write_bytes(data)
+    print(
+        "Verified ZIP, Git tree and SHA-256 inventory. Archive SHA-256",
+        hashlib.sha256(data).hexdigest(),
+    )
     print(f"Draft review copy: {path} ({len(data):,} bytes, limit < {LIMIT:,})")
 
 
