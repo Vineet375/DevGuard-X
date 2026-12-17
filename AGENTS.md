@@ -20,3 +20,13 @@ These rules apply to every DevGuard X development session. The owner authorizes 
 6. Verify the pushed SHA against `git ls-remote origin refs/heads/main` for main or the corresponding ref for the working branch. Check upstream status and GitHub Actions. Report each actual commit hash, its `https://github.com/Vineet375/DevGuard-X/commit/<full-sha>` URL, synchronization state and any unresolved issues.
 
 Never publish credentials. Explicit separate approval is required for destructive operations, force pushes, destructive resets, remote branch deletion, rewriting published history, overwriting unrelated work, visibility changes or ownership transfers.
+
+## Codex Evidence Collection Protocol
+
+Every development session must have a unique project session ID and an entry in `evidence/sessions/`. Record the session date, actual start and end with time zone when available, measured duration when established, and lifecycle stages addressed. Mark missing values unavailable or pending human confirmation.
+
+- Preserve full user prompts, attachments and steering in `evidence/prompts/` after secret review. Record actual user-visible Codex responses or authorized transcript references in `evidence/responses/`. Keep source records separate from session summaries. Never read unrelated chats, private instructions or credentials. Keep raw exports outside the public repository. Preserve authentic fixtures, screenshots, outputs and history.
+- Record the exact model identifier, actual reasoning effort, reason for the selection and actual token usage when the client exposes them. Keep measurements and their source in `evidence/metrics/` or link to a reviewed record. Never infer counts from context size or report defaults as measured settings.
+- Record capabilities actually used, commands executed, files created or changed, errors and corrections, engineering decisions and alternatives considered, human approvals, automated and manual checks, and remaining limitations. Label owner-observed results separately from independently verified results.
+- Record commit hashes and GitHub URLs, CI/CD results and deployment outcomes. Record post-push results in the next appropriate evidence update or final session response so the record does not claim a future SHA or CI outcome.
+- Maintain the [evidence index](evidence/evidence-index.md) across all eight lifecycle stages. Follow the [pack generation and review process](evidence/README.md) and keep the single submission file below 10 MB. Mark review copies as drafts while development continues.

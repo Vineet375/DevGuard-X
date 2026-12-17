@@ -10,3 +10,7 @@ Published the baseline on public main, retained both original commits, configure
 The Vercel baseline served the frontend with a loopback API target. Added explicit deployment configuration, restricted browser sessions, PostgreSQL support and hosted container verification. See [cloud preparation](07-ship/cloud-preparation.md). Render and Supabase connection details still need to be configured to verify the public dashboard.
 
 The updated Vercel build now serves nested routes and reports missing configuration without contacting loopback. [Docker and PostgreSQL checks](https://github.com/Vineet375/DevGuard-X/actions/runs/49846343182) passed on the hosted runner. Live API connectivity remains the next deployment milestone.
+
+## Live demo and ongoing collection · 17 December 2026
+
+Confirmed public health and dashboard connectivity. Recorded owner-observed counts and assessments separately in [deployment evidence](deployment/cloud-demo.md). The [evidence index](evidence-index.md) and generator are in place. Historical metadata gaps and final submission review remain open.

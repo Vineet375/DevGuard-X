@@ -1,0 +1,19 @@
+# Evidence index
+
+| Lifecycle | Source |
+| --- | --- |
+| Understand | [Initial scope](01-understand/README.md) |
+| Plan | [Implementation sequence](02-plan/README.md) |
+| Build | [Development commands](03-build/README.md) |
+| Test | [Verification report](04-test/README.md), [original pytest output](04-test/pytest.txt) and [screenshots](screenshots/README.md) |
+| Review | [Security and implementation review](05-review/README.md) |
+| Document | [Documentation work](06-document/README.md) |
+| Ship | [GitHub publication](07-ship/README.md), [cloud preparation](07-ship/cloud-preparation.md) and [live demo](deployment/cloud-demo.md) |
+| Automate | [GitHub Actions results](08-automate/README.md) |
+
+## Timeline
+
+- 16 December 2026. Built, tested and committed the local application. Published both Git histories and established the GitHub workflow. Prepared the restricted cloud demo and verified Docker and PostgreSQL in CI. See the Build, Ship and Automate entries above.
+- 17 December 2026. Confirmed public API health and frontend connectivity. Added ongoing evidence collection and a draft pack generator. See [session DGX-20261217-01](sessions/DGX-20261217-01.md).
+
+[Prompts](prompts/README.md) · [Response references](responses/README.md) · [Metrics](metrics/README.md) · [Model usage](model-usage-log.md) · [Capabilities](capabilities-log.md) · [Decisions](decision-log.md) · [Progress](progress-tracker.md)
