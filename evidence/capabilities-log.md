@@ -7,3 +7,5 @@ Cloud preparation used the Vercel environment variable and verification skills, 
 Evidence protocol · Used Git, file inspection and edits, official documentation search, curl.exe, Playwright with Chrome and Python ZIP validation. See [session DGX-20261217-01](sessions/DGX-20261217-01.md).
 
 DGX-20261217-02 used Git, shell and file edits, Python and TypeScript test tooling, Chrome Playwright, GitHub Actions, Vercel deployment inspection and HTTP checks. See the [session](sessions/DGX-20261217-02.md).
+
+DGX-20261217-03 used Git and diff review, installed implementation inspection, official documentation, FastAPI and Chrome tests, Vercel deployment metadata, GitHub CI and deterministic evidence verification. See [session](sessions/DGX-20261217-03.md).

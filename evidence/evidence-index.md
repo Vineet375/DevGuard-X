@@ -23,3 +23,5 @@
 - [Production acceptance DGX-20261217-02](deployment/DGX-20261217-02/README.md) includes screenshots, selected API responses and deployment limitations.
 
 - 17 December 2026. [DGX-20261217-03](sessions/DGX-20261217-03.md) covers all eight stages for approved repository access, analysis profiles and first-party dependency coverage. [Full prompt](prompts/DGX-20261217-03.md).
+
+- [Online verification DGX-20261217-03](deployment/DGX-20261217-03/README.md) records all 18 acceptance checks and the API revision mismatch.

@@ -18,3 +18,7 @@ Confirmed public health and dashboard connectivity. Recorded owner-observed coun
 ## Owner workspace and production verification, 17 December 2026
 
 [Local and CI verification](sessions/DGX-20261217-02.md) passed. [Online demo](deployment/DGX-20261217-02/README.md) completed seeded and improved scans at 74 and 100. Render workspace rollout and private owner setup remain unverified.
+
+## Profiles and dependency coverage, 17 December 2026
+
+[Implementation and CI](sessions/DGX-20261217-03.md) passed. Owner enablement was confirmed on the prior API. [Live public acceptance](deployment/DGX-20261217-03/README.md) passed with that API and the new frontend. Render rollout and private owner checks for the new features remain open.
