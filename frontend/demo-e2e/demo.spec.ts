@@ -76,9 +76,29 @@ test("registration, verification, recovery and reset forms", async ({
   await page.getByRole("button", { name: "Send recovery email" }).click();
   await expect(page.getByText(/check your inbox/)).toBeVisible();
   await page.getByText("Enter recovery code").click();
+  await expect(
+    page.getByRole("heading", { name: "Choose a new password" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Email code")).toBeVisible();
   await page.getByLabel("Email address").fill("developer@example.invalid");
   await page.getByLabel("Email code").fill("123456");
+  await expect(page.getByLabel("Email address")).toHaveValue(
+    "developer@example.invalid",
+  );
+  const verified = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/auth/v1/verify") && r.request().method() === "POST",
+    { timeout: 10000 },
+  );
+  const account = page.waitForResponse(
+    (r) => r.url().endsWith("/api/account") && r.request().method() === "GET",
+    { timeout: 12000 },
+  );
   await page.getByRole("button", { name: "Verify code" }).click();
+  expect((await verified).status()).toBe(200);
+  expect((await account).status()).toBe(200);
+  await expect(page.getByLabel("Confirm password")).toBeVisible();
+  await expect(page.getByLabel("Email code")).toHaveCount(0);
   await page
     .getByLabel("Password", { exact: true })
     .fill("another fixture phrase");

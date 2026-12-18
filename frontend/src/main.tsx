@@ -72,7 +72,17 @@ function App() {
   const dialog = useRef<HTMLDialogElement>(null);
   const go = useNavigate(),
     location = useLocation();
+  const accountTitles: Record<string, string> = {
+    "/login": "Sign in",
+    "/register": "Registration",
+    "/verify": "Verification",
+    "/forgot": "Account recovery",
+    "/reset": "Password reset",
+    "/account": "Profile",
+    "/admin": "Administration",
+  };
   const title =
+    accountTitles[location.pathname] ||
     nav.find((n) => n[0] === "/" + location.pathname.split("/")[1])?.[1] ||
     (location.pathname.startsWith("/findings")
       ? "Finding details"

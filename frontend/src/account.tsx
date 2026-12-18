@@ -294,12 +294,18 @@ export function AccountPage({ session: s }: { session: State }) {
         return;
       }
       if (verify || reset) {
-        const { error } = await auth.verifyOtp({
+        const { data, error } = await auth.verifyOtp({
           email,
           token: value("otp"),
           type: reset ? "recovery" : "email",
         });
-        if (error) throw Error("Invalid or expired code. Request a new email.");
+        if (error || !data.session)
+          throw Error("Invalid or expired code. Request a new email.");
+        if (reset) {
+          form.reset();
+          s.reload();
+          return;
+        }
       } else if (register) {
         const { data, error } = await auth.signUp({
           email,
@@ -323,7 +329,7 @@ export function AccountPage({ session: s }: { session: State }) {
               : "Check your credentials and confirm your email before signing in.",
           );
       }
-      location.replace(reset ? "/reset" : "/");
+      location.replace("/");
     } catch (e) {
       problem((e as Error).message);
     } finally {
@@ -370,6 +376,7 @@ export function AccountPage({ session: s }: { session: State }) {
         </p>
       )}
       <form
+        key={user?.uid ?? "guest"}
         onSubmit={(e) => {
           e.preventDefault();
           void submit(e.currentTarget);
