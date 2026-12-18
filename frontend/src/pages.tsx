@@ -589,7 +589,7 @@ export function Settings({
           restricted
             ? "Restricted public demonstration."
             : owner
-              ? "Owner workspace limits and methodology."
+              ? "Developer workspace limits and methodology."
               : "Local configuration and methodology."
         }
       />
@@ -598,7 +598,7 @@ export function Settings({
         {owner && (
           <p>
             Two scan starts per minute, ten per day and fifty stored scans.
-            Return to demo to run synthetic examples.
+            Sign out to run synthetic examples.
           </p>
         )}
         {!restricted && (

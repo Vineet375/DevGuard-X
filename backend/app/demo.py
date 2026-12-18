@@ -35,8 +35,14 @@ requests = Budget(300)
 health_checks = Budget(120)
 scans = Budget(8)
 imports = Budget(20)
-owner_imports = Budget(3)
-owner_scans = Budget(2)
+auth_requests = Budget(150)
+user_limits = {}
+user_lock = Lock()
+
+
+def allowance(uid, action, limit):
+    with user_lock:
+        return user_limits.setdefault((uid, action), Budget(limit)).allow()
 
 
 def visitor(request):
@@ -52,11 +58,11 @@ def visible(db, model):
     if not core.DEMO:
         return query
     scope = Repository.visitor == db.info["visitor"]
-    if db.info.get("owner"):
+    if db.info.get("uid"):
         scope &= (
             Repository.demo.is_(None)
             & Repository.url.is_not(None)
-            & Repository.slug.in_(access.APPROVED)
+            & Repository.slug.in_(access.names(db))
         )
     else:
         scope &= Repository.demo.in_(("seeded", "improved")) & Repository.url.is_(None)
@@ -85,10 +91,10 @@ def prepare_import(db):
 
 
 def budget_scan(db, repo):
-    if db.info.get("owner"):
+    if db.info.get("uid"):
         if (
-            not access.enabled()
-            or not access.approved(repo.slug)
+            not db.info["account"].approved
+            or not access.approved(repo.slug, db)
             or repo.demo
             or not repo.url
         ):
@@ -103,12 +109,12 @@ def budget_scan(db, repo):
         if db.scalar(usage.where(Scan.started >= cutoff)) >= 10 or db.scalar(usage) >= 50:
             raise HTTPException(
                 429,
-                "Owner limit reached. Ten per day and fifty stored scans per workspace.",
+                "Account limit reached. Ten per day and fifty stored scans per workspace.",
             )
     elif not repo.demo or repo.url or repo.demo not in {"seeded", "improved"}:
         raise HTTPException(403, "Only bundled examples are available.")
     if (
-        not db.info.get("owner")
+        not db.info.get("uid")
         and db.scalar(select(func.count(Scan.id)).where(Scan.repo_id == repo.id)) >= 5
     ):
         raise HTTPException(429, "The demo allows five scans per example in this session.")

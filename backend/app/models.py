@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy import (
     JSON,
+    Boolean,
     Column,
     ForeignKey,
     Index,
@@ -67,7 +68,7 @@ class Scan(Base):
     slug = Column(String)
     sha = Column(String)
     branch = Column(String)
-    status = Column(String, index=True, default="Pending")
+    status = Column(String, index=True, default="Queued")
     started = Column(String, default=now)
     finished = Column(String)
     error = Column(String)
@@ -153,3 +154,27 @@ class ReleaseAssessment(Base):
     checks = Column(JSON)
     counts = Column(JSON)
     __table_args__ = (UniqueConstraint("scan_id"),)
+
+
+class Account(Base):
+    __tablename__ = "accounts"
+    uid = Column(String(36), primary_key=True)
+    name = Column(String(60), nullable=False, default="")
+    admin = Column(Boolean, nullable=False, default=False)
+    approved = Column(Boolean, nullable=False, default=False)
+    created = Column(String, nullable=False, default=now)
+
+
+class Policy(Base):
+    __tablename__ = "repository_policy"
+    slug = Column(String(140), primary_key=True)
+    enabled = Column(Boolean, nullable=False)
+
+
+class Audit(Base):
+    __tablename__ = "admin_audit"
+    id = Column(Integer, primary_key=True)
+    actor = Column(String(36), nullable=False)
+    target = Column(String(140), nullable=False)
+    action = Column(String, nullable=False)
+    created = Column(String, nullable=False, default=now)

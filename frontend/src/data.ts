@@ -83,39 +83,26 @@ export interface Dashboard {
 }
 export interface Health {
   ai: boolean;
-  owner_enabled?: boolean;
+  accounts?: boolean;
   profiles?: boolean;
   mode: "local" | "demo";
   status: "ok";
 }
 let demoMode = false;
-let ownerKey = "";
-export function signOut() {
-  ownerKey = "";
-}
-export async function signIn(key: string) {
-  if (!demoMode || !/^[a-f0-9]{64}$/.test(key))
-    throw Error("Enter a valid owner access key.");
-  const { approved } = await api<{ approved: string[] }>(
-    "/workspace",
-    "GET",
-    undefined,
-    key,
-  );
-  ownerKey = key;
-  return approved;
+let accessToken = "";
+export function bindSession(token: string) {
+  accessToken = token;
 }
 export async function api<T>(
   path: string,
   method = "GET",
   body?: unknown,
-  candidate?: string,
 ): Promise<T> {
   if (endpoint.error) throw Error(endpoint.error);
   const headers = new Headers();
   if (body) headers.set("Content-Type", "application/json");
   if (demoMode && path !== "/health") {
-    const key = candidate || ownerKey;
+    const key = accessToken;
     if (key) headers.set("Authorization", "Bearer " + key);
     else headers.set("X-DevGuard-Session", visitorKey());
   }
@@ -138,6 +125,13 @@ export async function api<T>(
       "Cannot reach the API. Check the backend address, service status and allowed frontend origin.",
     );
   }
+  if (
+    res.status === 401 &&
+    headers.has("Authorization") &&
+    accessToken &&
+    headers.get("Authorization") === "Bearer " + accessToken
+  )
+    window.dispatchEvent(new Event("account-expired"));
   if (res.status === 204) return undefined as T;
   let data;
   try {
@@ -166,7 +160,8 @@ export async function api<T>(
   }
   return data;
 }
-export const active = (s: Scan) => ["Pending", "Running"].includes(s.status);
+export const active = (s: Scan) =>
+  ["Pending", "Queued", "Preparing", "Running"].includes(s.status);
 export const date = (s: string) =>
   new Date(s).toLocaleString("en-GB", {
     day: "numeric",

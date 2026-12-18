@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
-from . import access, core, demo
+from . import access, accounts, core, demo, identity
 from . import schemas as s
 from .models import Finding, Repository, Scan, Selection, Session
 from .services import jobs
@@ -22,9 +22,7 @@ router = APIRouter(prefix="/api")
 def session(request: Request):
     with Session() as db:
         if core.DEMO:
-            owner = access.owner(request)
-            db.info["owner"] = bool(owner)
-            db.info["visitor"] = owner or demo.visitor(request)
+            identity.identify(request, db)
         yield db
 
 
@@ -57,7 +55,7 @@ def health():
             raise HTTPException(503, "Database unavailable.") from None
     return dict(
         status="ok",
-        owner_enabled=access.enabled(),
+        accounts=bool(identity.publishable()),
         profiles=True,
         revision=core.REVISION,
         mode=core.MODE,
@@ -67,22 +65,49 @@ def health():
     )
 
 
-@router.get("/workspace")
-def workspace(db: DB):
-    if not db.info.get("owner"):
-        raise HTTPException(403, "Owner access required.")
-    return dict(approved=access.APPROVED)
+@router.get("/auth/config")
+def config():
+    key = identity.publishable()
+    if not key:
+        raise HTTPException(503, "Account access has not been configured.")
+    return dict(url=identity.PROJECT_URL, key=key)
+
+
+@router.get("/account")
+def account(db: DB):
+    return accounts.workspace(db)
+
+
+@router.post("/account")
+def profile(body: accounts.Profile, db: DB):
+    return accounts.update(db, body)
+
+
+@router.get("/admin")
+def administration(db: DB):
+    return accounts.overview(db)
+
+
+@router.post("/admin/accounts/{uid}")
+def permission(uid: str, body: accounts.Permission, db: DB):
+    return accounts.permission(db, uid, body)
+
+
+@router.post("/admin/policy")
+def policy(body: accounts.Rule, db: DB):
+    return accounts.policy(db, body)
 
 
 @router.post("/repositories", status_code=201)
 def create(body: s.Import, db: DB) -> s.Repo:
     # Keep demo expiry and capacity checks atomic with respect to starting a scan.
-    with jobs.lock if core.DEMO and not db.info.get("owner") else nullcontext():
+    with jobs.lock if core.DEMO and not db.info.get("uid") else nullcontext():
         return import_repository(body, db)
 
 
 def import_repository(body: s.Import, db: Session) -> s.Repo:
-    if db.info.get("owner"):
+    if db.info.get("uid"):
+        identity.member(db, scan=True)
         if not body.url or body.demo:
             raise HTTPException(403, "Use an approved public GitHub URL.")
     elif core.DEMO:
@@ -93,11 +118,11 @@ def import_repository(body: s.Import, db: Session) -> s.Repo:
         raise HTTPException(422, "Provide one GitHub URL or one synthetic example.")
     try:
         slug = "synthetic/" + body.demo if body.demo else source.parse_url(body.url)
-        if db.info.get("owner"):
-            slug = access.approved(slug)
+        if db.info.get("uid"):
+            slug = access.approved(slug, db)
             if not slug:
                 raise HTTPException(403, "Choose a repository from the approved list.")
-            if not demo.owner_imports.allow():
+            if not demo.allowance(db.info["uid"], "import", 3):
                 raise HTTPException(429, "Import limit reached. Retry in a minute.")
         if db.scalar(
             demo.visible(db, Repository).where(func.lower(Repository.slug) == slug.lower())
@@ -116,6 +141,10 @@ def import_repository(body: s.Import, db: Session) -> s.Repo:
         raise HTTPException(
             502, "Unable to retrieve GitHub metadata. Check network and access."
         ) from None
+    if db.info.get("uid"):
+        identity.member(db, scan=True)
+        if not access.approved(slug, db):
+            raise HTTPException(403, "Approval changed.")
     owner, name = slug.split("/")
     repo = Repository(
         slug=slug,
@@ -176,8 +205,10 @@ def start(
         raise HTTPException(
             422, "Repeat preserves its original profile. Bundled scans use full coverage."
         )
-    if db.info.get("owner") and not demo.owner_scans.allow():
-        raise HTTPException(429, "Owner scan limit reached. Retry in a minute.")
+    if db.info.get("uid"):
+        identity.member(db, scan=True)
+    if db.info.get("uid") and not demo.allowance(db.info["uid"], "scan", 2):
+        raise HTTPException(429, "Account scan limit reached. Retry in a minute.")
     head = None
     if repeat is None and not repo.demo:
         slug = repo.slug
@@ -221,7 +252,12 @@ def start(
             db.add(scan)
             db.commit()
             dto = s.Summary.model_validate(scan)
-            jobs.worker.submit(jobs.process, scan.id)
+            try:
+                jobs.worker.submit(jobs.process, scan.id)
+            except RuntimeError:
+                jobs.fail(scan, "Worker unavailable.")
+                db.commit()
+                raise HTTPException(503, "Scan dispatch failed.") from None
             return dto
         except Exception:
             jobs.slots.release()

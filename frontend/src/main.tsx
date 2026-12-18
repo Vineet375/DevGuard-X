@@ -30,14 +30,13 @@ import { docsUrl, endpoint } from "./config";
 import { Load } from "./components";
 import {
   api,
-  signIn,
-  signOut,
   type Health,
   type Profile,
   type Repo,
   type Scan,
   useData,
 } from "./data";
+import { AccountPage, AccountMenu, useAccount } from "./account";
 import { Overview } from "./overview";
 import {
   Detail,
@@ -60,22 +59,16 @@ const nav = [
 function App() {
   const [collapsed, toggle] = useState(false),
     [menu, open] = useState(false);
-  const [modal, show] = useState<"add" | "login" | Repo | null>(null),
+  const [modal, show] = useState<"add" | Repo | null>(null),
     [error, problem] = useState(""),
     [busy, wait] = useState(false);
   const [rev, refresh] = useState(0);
   const health = useData<Health>("/health");
-  const [approved, setApproved] = useState<string[]>([]);
-  const owner = approved.length > 0;
   const cloud = health.data?.mode === "demo";
+  const session = useAccount(health.data);
+  const owner = !!session.user;
+  const approved = session.user?.repositories ?? [];
   const restricted = cloud && !owner;
-  function leave() {
-    signOut();
-    setApproved([]);
-    show(null);
-    go("/");
-    reload();
-  }
   const dialog = useRef<HTMLDialogElement>(null);
   const go = useNavigate(),
     location = useLocation();
@@ -94,7 +87,11 @@ function App() {
     if (modal) dialog.current?.showModal();
     else dialog.current?.close();
   }, [modal]);
+  useEffect(() => {
+    show(null);
+  }, [session.user?.uid]);
   function reload() {
+    session.reload();
     refresh((v) => v + 1);
     health.retry();
   }
@@ -199,7 +196,7 @@ function App() {
             <div>
               <strong>
                 {owner
-                  ? "Owner workspace"
+                  ? "My workspace"
                   : restricted
                     ? "Public demo"
                     : health.data
@@ -208,7 +205,9 @@ function App() {
               </strong>
               <p>
                 {owner
-                  ? "Approved repositories"
+                  ? session.user?.admin
+                    ? "Administrator"
+                    : "Developer"
                   : restricted
                     ? "Synthetic examples"
                     : health.data
@@ -253,27 +252,7 @@ function App() {
           </button>
         </header>
         <article aria-busy={busy}>
-          {owner && (
-            <div className="panel info">
-              <strong>Owner workspace</strong> Approved GitHub repositories
-              only. Refresh requires sign-in.
-              <button disabled={busy} onClick={leave}>
-                Return to demo
-              </button>
-            </div>
-          )}
-          {restricted && (
-            <p className="panel info" role="status">
-              <strong>Public demo</strong> Synthetic examples only. History is
-              scoped to this browser session. Imports, deletion and external AI
-              are disabled.
-              {health.data?.owner_enabled && (
-                <button disabled={busy} onClick={() => show("login")}>
-                  Owner sign in
-                </button>
-              )}
-            </p>
-          )}
+          {cloud && <AccountMenu session={session} />}
           {busy && (
             <div className="working" role="status">
               {modal === "add" && !restricted
@@ -293,8 +272,24 @@ function App() {
                 <p role="status">The free API may take a moment to wake up.</p>
               )}
             </>
+          ) : cloud &&
+            (session.busy ||
+              session.error ||
+              (session.user && !session.user.approved) ||
+              [
+                "/login",
+                "/register",
+                "/forgot",
+                "/reset",
+                "/verify",
+                "/account",
+                "/admin",
+              ].includes(location.pathname)) ? (
+            <AccountPage key={location.pathname} session={session} />
           ) : (
-            <Routes key={location.pathname + rev}>
+            <Routes
+              key={location.pathname + rev + (session.user?.uid || "guest")}
+            >
               <Route
                 path="/"
                 element={
@@ -358,42 +353,7 @@ function App() {
         >
           <X />
         </button>
-        {modal === "login" ? (
-          <>
-            <h1 id="modalTitle">Owner sign in</h1>
-            <p>
-              Use your private key on a trusted device. It stays in memory until
-              you leave or refresh.
-            </p>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const key = String(
-                  new FormData(e.currentTarget).get("key") || "",
-                );
-                e.currentTarget.reset();
-                action(async () => {
-                  setApproved(await signIn(key));
-                  go("/");
-                });
-              }}
-            >
-              <label>
-                Owner access key
-                <input
-                  name="key"
-                  type="password"
-                  autoComplete="off"
-                  required
-                  maxLength={64}
-                />
-              </label>
-              <button className="primary" disabled={busy}>
-                Enter workspace
-              </button>
-            </form>
-          </>
-        ) : modal === "add" ? (
+        {modal === "add" ? (
           <>
             <h1 id="modalTitle">
               {restricted ? "Run demo scan" : "Add repository"}

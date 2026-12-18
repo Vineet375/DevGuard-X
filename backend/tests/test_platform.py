@@ -229,7 +229,10 @@ def test_interrupted_recovery(client):
     assert client.delete("/api/repositories/1").status_code == 409
     with TestClient(app) as restarted:
         result = restarted.get("/api/scans/1").json()
-        assert result["release"]["status"] == "INCOMPLETE" and result["status"] == "Failed"
+        assert (
+            result["release"]["status"] == "INCOMPLETE"
+            and result["status"] == "Interrupted"
+        )
 
 
 def test_provider_boundary(monkeypatch):

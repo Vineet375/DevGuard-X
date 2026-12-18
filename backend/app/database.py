@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine, event, inspect
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.schema import CreateSchema
 
@@ -66,7 +66,11 @@ def initialize(metadata):
     with engine.begin() as conn:
         if SCHEMA and not inspect(conn).has_schema(SCHEMA):
             conn.execute(CreateSchema(SCHEMA, if_not_exists=True))
-        metadata.create_all(conn)
+        additions = {"accounts", "repository_policy", "admin_audit"}
+        metadata.create_all(
+            conn, tables=[t for t in metadata.sorted_tables if t.name not in additions]
+        )
+        migrate_accounts_v1(conn, metadata, additions)
         inspector = inspect(conn)
         for table in metadata.sorted_tables:
             names = {
@@ -76,4 +80,20 @@ def initialize(metadata):
             if set(table.columns.keys()) - names:
                 raise RuntimeError(
                     "Database schema is incompatible. Review migration requirements."
+                )
+
+
+def migrate_accounts_v1(conn, metadata, additions):
+    """Additive, repeatable v1. Leave legacy visitor and scan rows untouched."""
+    for table in metadata.sorted_tables:
+        if table.name in additions:
+            table.create(conn, checkfirst=True)
+            if SCHEMA and core.RENDER:
+                conn.execute(
+                    text(
+                        f"REVOKE ALL ON TABLE {SCHEMA}.{table.name} FROM PUBLIC, anon, authenticated"
+                    )
+                )
+                conn.execute(
+                    text(f"ALTER TABLE {SCHEMA}.{table.name} ENABLE ROW LEVEL SECURITY")
                 )

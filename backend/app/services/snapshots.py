@@ -181,16 +181,14 @@ def snapshot(repo, sha, folder, profile="full"):
             if (
                 repo.demo not in {"seeded", "improved"}
                 or repo.url
-                or repo.visitor.startswith("o:")
+                or not re.fullmatch("[0-9a-f]{64}", repo.visitor)
             ):
                 raise Invalid("Expected a bundled example.")
         elif not (
-            access.enabled()
-            and repo.visitor.startswith("o:")
-            and access.approved(repo.slug)
+            access.permitted(repo.visitor, repo.slug)
             and parse_url(repo.url).lower() == repo.slug.lower()
         ):
-            raise Invalid("Owner workspace unavailable.")
+            raise Invalid("Repository permission unavailable.")
     if repo.demo:
         files = fixture(repo.demo)
         if digest(files) != sha:

@@ -25,3 +25,5 @@
 - 17 December 2026. [DGX-20261217-03](sessions/DGX-20261217-03.md) covers all eight stages for approved repository access, analysis profiles and first-party dependency coverage. [Full prompt](prompts/DGX-20261217-03.md).
 
 - [Online verification DGX-20261217-03](deployment/DGX-20261217-03/README.md) records all 18 acceptance checks and the API revision mismatch.
+
+- [DGX-20261218-04](sessions/DGX-20261218-04.md) covers all eight stages for account cutover, private backup, offline quality CI and deployment checks. [Master prompt](prompts/DGX-20261218-04.md) and [steering](prompts/DGX-20261218-04-steering.md).

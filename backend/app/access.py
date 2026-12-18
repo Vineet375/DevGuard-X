@@ -1,14 +1,12 @@
-"""A single opt-in owner capability. No user identifiers come from the browser."""
+"""Canonical public repository policy."""
 
-import hashlib
 import os
 import re
-import secrets
-import time
 
-from fastapi import HTTPException
+from sqlalchemy import select
 
 from . import core
+from .models import Account, Policy, Session
 
 PROJECT = "Vineet375/DevGuard-X"
 DEFAULTS = ("pallets/markupsafe", PROJECT)
@@ -38,35 +36,24 @@ def configured(raw):
 APPROVED = configured(os.getenv("DEVGUARD_APPROVED_REPOS", ""))
 
 
-def enabled():
-    expiry = os.getenv("DEVGUARD_OWNER_EXPIRES", "")
-    return bool(
-        core.DEMO
-        and re.fullmatch("[0-9a-f]{64}", os.getenv("DEVGUARD_OWNER_SHA256", ""))
-        and re.fullmatch("[0-9]{10}", expiry)
-        and time.time() < int(expiry)
-    )
+def names(db=None):
+    allowed = {x.lower(): x for x in APPROVED}
+    if db is not None:
+        for row in db.scalars(select(Policy)):
+            if row.enabled:
+                allowed.setdefault(row.slug.lower(), row.slug)
+            else:
+                allowed.pop(row.slug.lower(), None)
+    return tuple(allowed.values())
 
 
-def owner(request):
-    headers = request.headers.getlist("authorization")
-    if not headers:
-        return None
-    match = re.fullmatch(r"Bearer ([0-9a-f]{64})", headers[0])
-    if (
-        len(headers) != 1
-        or "x-devguard-session" in request.headers
-        or not enabled()
-        or not match
-        or not secrets.compare_digest(
-            hashlib.sha256(match[1].encode()).hexdigest(),
-            os.environ["DEVGUARD_OWNER_SHA256"],
-        )
-    ):
-        raise HTTPException(401, "Owner access unavailable, invalid or expired.")
-    # Domain separation from the 64 hex characters of anonymous sessions.
-    return "o:" + hashlib.sha256(("owner/" + match[1]).encode()).hexdigest()[:62]
+def approved(slug, db=None):
+    return next((n for n in names(db) if n.lower() == slug.lower()), None)
 
 
-def approved(slug):
-    return next((name for name in APPROVED if name.lower() == slug.lower()), None)
+def permitted(visitor, slug):
+    if not core.DEMO or not visitor.startswith("u:"):
+        return False
+    with Session() as db:
+        user = db.get(Account, visitor[2:])
+        return bool(user and user.approved and approved(slug, db))

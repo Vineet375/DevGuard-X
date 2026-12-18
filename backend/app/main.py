@@ -21,6 +21,7 @@ async def lifespan(app):
         with Session.begin() as db:
             for scan in db.scalars(select(Scan).where(Scan.status.in_(jobs.ACTIVE))):
                 jobs.fail(scan, "Interrupted by application restart.")
+                scan.status = "Interrupted"
     except Exception:
         raise RuntimeError(
             "Storage initialization failed. Check the database settings, schema and access."

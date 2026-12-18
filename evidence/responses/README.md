@@ -15,3 +15,9 @@ The full response is referenced by the desktop project turn titled **Real Reposi
 See the project desktop turn Advanced Scanner Intelligence, Real Repository Coverage and Cloud Reliability. Verbatim progress excerpt follows.
 
 > The isolated self-check reproduced the owner’s seeded `F401` and quality score of 96. PyPI returned metadata for all 55 matching backend pins. The full repository had 56 unique pins and 11 unsupported declarations, so dependency coverage correctly stayed `Partial` and overall readiness stayed `INCOMPLETE`.
+
+## DGX-20261218-04
+
+Desktop project turn Secure Authentication, Independent Scanner Execution and Cloud Automation. Verbatim progress excerpt follows.
+
+> All seven backup tables match the original row counts. The baseline also passed 65 backend tests, 15 frontend tests and three browser workflows. I’m wiring account checks into imports, scans and history so verified users start without scanning privileges and legacy records remain inaccessible.

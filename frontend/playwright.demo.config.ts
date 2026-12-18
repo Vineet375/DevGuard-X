@@ -1,7 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
 import { defineConfig } from "@playwright/test";
-const key = process.env.DGX_TEST_KEY ?? randomBytes(32).toString("hex");
-process.env.DGX_TEST_KEY = key;
 export default defineConfig({
   testDir: "./demo-e2e",
   timeout: 110000,
@@ -21,13 +18,10 @@ export default defineConfig({
       command:
         (process.platform === "win32"
           ? "..\\.venv\\Scripts\\python.exe"
-          : "python") +
-        " -m uvicorn app.main:app --app-dir ../backend --port 18000",
+          : "python") + " ../backend/browser_fixture.py",
       url: "http://127.0.0.1:18000/api/health",
       env: {
         DEVGUARD_MODE: "demo",
-        DEVGUARD_OWNER_SHA256: createHash("sha256").update(key).digest("hex"),
-        DEVGUARD_OWNER_EXPIRES: Math.floor(Date.now() / 1000 + 600).toString(),
         DATABASE_URL: "",
         DEVGUARD_DATA: "../.data/demo-check-" + Date.now(),
         DEVGUARD_API_KEY: "",

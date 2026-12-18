@@ -19,9 +19,9 @@ try {
   page.on("pageerror", () => report.pageErrors++);
   const health = await page.request.get(api + "/health", { timeout: 100000 });
   expect(health.status()).toBe(200);
-  const { status, mode, ai, revision, owner_enabled, profiles } =
+  const { status, mode, ai, revision, accounts, profiles } =
     await health.json();
-  report.health = { status, mode, ai, revision, owner_enabled, profiles };
+  report.health = { status, mode, ai, revision, accounts, profiles };
   expect(mode).toBe("demo");
   expect(ai).toBe(false);
   expect(revision).toMatch(/^[0-9a-f]{40}$/);
@@ -30,12 +30,57 @@ try {
   await page.getByText("API connected").waitFor({ timeout: 90000 });
   const choose = page.getByRole("button", { name: "Choose example" });
   await choose.waitFor();
-  if (owner_enabled) {
-    await page.getByRole("button", { name: "Owner sign in" }).click();
-    await page.getByLabel("Owner access key").waitFor();
-    report.ownerEntry = true;
-    await page.getByRole("button", { name: "Close", exact: true }).click();
+  expect(accounts).toBe(true);
+  report.legacyRoute = (await page.request.get(api + "/workspace")).status();
+  expect(report.legacyRoute).toBe(404);
+  report.legacyCredential = (
+    await page.request.get(api + "/account", {
+      headers: { Authorization: "Bearer " + randomBytes(32).toString("hex") },
+    })
+  ).status();
+  expect(report.legacyCredential).toBe(401);
+  await expect(page.getByText("Owner sign in")).toHaveCount(0);
+  await page.getByRole("link", { name: "Create account" }).click();
+  await page.getByLabel("Email address").waitFor();
+  await page.screenshot({ path: output + "Register.png", fullPage: true });
+  report.registrationForm = true;
+  await page.getByRole("link", { name: "Sign in" }).click();
+  const config = await (await page.request.get(api + "/auth/config")).json();
+  expect(config.url).toBe("https://jlqgrflhkamrfgcocjpw.supabase.co");
+  const settings = await page.request.get(config.url + "/auth/v1/settings", {
+    headers: { apikey: config.key },
+  });
+  if (settings.ok()) {
+    const info = await settings.json();
+    report.emailProvider = info.external?.email;
+    report.emailAutoConfirm = info.mailer_autoconfirm;
+    report.signupDisabled = info.disable_signup;
   }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByLabel("Email address").waitFor();
+  await page.screenshot({ path: output + "Login.png", fullPage: true });
+  await page
+    .getByLabel("Email address")
+    .fill("dgx-invalid-" + randomBytes(8).toString("hex") + "@example.invalid");
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill(randomBytes(24).toString("hex"));
+  const login = page.waitForResponse(
+    (r) =>
+      r.url().startsWith(config.url + "/auth/v1/token") &&
+      r.request().method() === "POST",
+    { timeout: 30000 },
+  );
+  await page.getByRole("button", { name: "Sign in" }).click();
+  report.invalidLogin = (await login).status();
+  expect([400, 401, 422]).toContain(report.invalidLogin);
+  await page.getByRole("alert").waitFor();
+  await page.getByText("Forgot password?").click();
+  await page.getByRole("button", { name: "Send recovery email" }).waitFor();
+  report.recoveryForm = true;
+  await page.setViewportSize({ width: 1440, height: 980 });
+  await page.goto(site);
+  await choose.waitFor();
   const denied = await page.request.post(api + "/repositories", {
     headers: { "X-DevGuard-Session": randomBytes(32).toString("hex") },
     data: { url: "https://github.com/pallets/markupsafe" },
@@ -45,6 +90,12 @@ try {
   for (const label of ["Seeded", "Improved"]) {
     await choose.click();
     await expect(page.getByLabel("GitHub URL")).toHaveCount(0);
+    const started = page.waitForResponse(
+      (r) =>
+        r.url().startsWith(api + "/repositories/") &&
+        r.request().method() === "POST" &&
+        r.status() === 202,
+    );
     const finished = page.waitForResponse(
       async (r) =>
         r.url().startsWith(api + "/scans/") &&
@@ -54,9 +105,11 @@ try {
       { timeout: 90000 },
     );
     await page.getByRole("button", { name: label + " scan" }).click();
+    const initial = (await (await started).json()).status;
     const result = await (await finished).json();
     const { slug, sha, files, status, executions, release } = result;
     report.scans.push({
+      initial,
       slug,
       sha,
       files,

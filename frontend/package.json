@@ -9,24 +9,25 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.2.0",
+    "@supabase/supabase-js": "2.120.1",
+    "lucide-react": "^0.562.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router-dom": "^7.10.0",
-    "lucide-react": "^0.562.0",
-    "recharts": "^3.5.1",
     "react-is": "^19.2.0",
-    "@fontsource-variable/inter": "^5.2.0"
+    "react-router-dom": "^7.10.0",
+    "recharts": "^3.5.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.57",
+    "@tailwindcss/vite": "^4",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^5",
+    "prettier": "^3",
+    "tailwindcss": "^4",
     "typescript": "^5.9.3",
     "vite": "^7.3.0",
-    "@vitejs/plugin-react": "^5",
-    "@tailwindcss/vite": "^4",
-    "tailwindcss": "^4",
-    "@playwright/test": "^1.57",
-    "vitest": "^4",
-    "prettier": "^3"
+    "vitest": "^4"
   }
 }

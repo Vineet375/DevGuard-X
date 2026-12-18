@@ -9,3 +9,5 @@ Evidence protocol · Preserve original artifacts and use references where suffic
 DGX-20261217-02. Chose an opt-in expiring owner capability over managed account provisioning for this limited workspace. Keep anonymous scans synthetic and use Ruff only for approved imports. Add per-execution coverage without altering old rows. Compare fingerprints conservatively across equivalent input scopes.
 
 DGX-20261217-03. Use bounded PyPI metadata for matching first-party lock pins. Third-party imports remain inventory and Ruff only. Profiles are persisted before execution. A different or unrecorded scope makes resolution unknown. See [architecture](../docs/architecture.md#profiles-and-dependency-coverage).
+
+DGX-20261218-04. Use Supabase Auth and session checks, an explicit UUID administrator, no implicit legacy transfer, an offline self-check and a gated deploy hook fallback. [Session](sessions/DGX-20261218-04.md).

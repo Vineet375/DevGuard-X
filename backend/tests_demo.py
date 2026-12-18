@@ -1,6 +1,5 @@
 """Run via test_deployment.py with a private SQLite directory."""
 
-import hashlib
 import io
 import os
 import secrets
@@ -16,99 +15,170 @@ from app.services import snapshots
 from fastapi.testclient import TestClient
 
 
-def check_owner(client, demo_headers):
-    key = secrets.token_hex(32)
-    headers = {"Authorization": "Bearer " + key}
-    digest = hashlib.sha256(key.encode()).hexdigest()
-    route = "/api/workspace"
-    assert client.get(route, headers=headers).status_code == 401
+def check_accounts(client, demo_headers):
+    from uuid import uuid4
+
+    from app import identity
+
+    admin, dev, other = [str(uuid4()) for _ in range(3)]
+
+    def auth(uid):
+        return {"Authorization": "Bearer test." + uid + ".test"}
+
+    root, headers, second = map(auth, (admin, dev, other))
+    route = "/api/account"
     with patch.dict(
         os.environ,
-        DEVGUARD_OWNER_SHA256=digest,
-        DEVGUARD_OWNER_EXPIRES=str(int(time.time()) + 3600),
+        DEVGUARD_ADMIN_UUID=admin,
+        SUPABASE_PUBLISHABLE_KEY="sb_publishable_" + secrets.token_hex(16),
     ):
-        assert client.get(route, headers=headers).status_code == 200
-        assert client.get(route, headers=demo_headers).status_code == 403
-        assert client.get(route, headers={**headers, **demo_headers}).status_code == 401
+        assert client.get("/api/workspace", headers=headers).status_code == 404
         assert (
-            client.get(route, headers={"Authorization": "Bearer " + digest}).status_code
+            client.get(
+                route, headers={"Authorization": "Bearer " + secrets.token_hex(32)}
+            ).status_code
             == 401
         )
-        assert client.get("/api/scans/1", headers=headers).status_code == 404
-        path = "/api/repositories"
-        archive = io.BytesIO()
-        with zipfile.ZipFile(archive, "w") as z:
-            z.writestr("root/x.py", "import os\nraise RuntimeError()")
-            z.writestr("root/.ruff.toml", "invalid")
-        with (
-            patch.object(
-                snapshots, "github_head", return_value=("main", "a" * 40)
-            ) as remote,
-            patch.object(snapshots, "fetch", return_value=archive.getvalue()),
+        assert client.get(route, headers=demo_headers).status_code == 403
+        assert client.get(route, headers={**headers, **demo_headers}).status_code == 401
+        with patch.object(
+            identity, "verify", side_effect=lambda t, k: (t.split(".")[1], str(uuid4()))
         ):
-            for value in ["https://github.com/unlisted/project", "https://localhost/a/b"]:
-                assert client.post(
-                    path, json={"url": value}, headers=headers
-                ).status_code in (403, 422)
-            remote.assert_not_called()
-            body = {"url": "https://github.com/pallets/markupsafe"}
-            response = client.post(path, json=body, headers=headers)
-            assert response.status_code == 201
-            owner_path = path + "/" + str(response.json()["id"])
-            assert client.post(path, json=body, headers=headers).status_code == 409
-            assert client.get(owner_path, headers=demo_headers).status_code == 404
+            user = client.get(route, headers=headers).json()
+            assert not user["admin"] and not user["approved"]
+            assert client.get("/api/admin", headers=headers).status_code == 403
             assert (
-                client.post(owner_path + "/scans", headers=demo_headers).status_code == 404
-            )
-            result = client.post(owner_path + "/scans", headers=headers)
-            assert result.status_code == 202
-            url = "/api/scans/" + str(result.json()["id"])
-            for _ in range(100):
-                scan = client.get(url, headers=headers).json()
-                if scan["finished"]:
-                    break
-                time.sleep(0.1)
-            assert scan["release"]["status"] == "INCOMPLETE"
-            issues = client.get(url + "/findings", headers=headers).json()
-            assert len(issues) == 1 and issues[0]["rule"] == "F401"
-            assert client.get(url, headers=demo_headers).status_code == 404
-            assert (
-                client.get(
-                    "/api/findings/" + str(issues[0]["id"]), headers=demo_headers
+                client.post(
+                    route, json={"name": "Dev", "admin": True}, headers=headers
                 ).status_code
-                == 404
+                == 422
             )
-            with patch.object(demo, "owner_scans", demo.Budget(0)):
-                assert (
-                    client.post(owner_path + "/scans", headers=headers).status_code == 429
-                )
-            with patch.object(access, "APPROVED", access.configured("example/reviewed")):
-                extra = {"url": "https://github.com/example/reviewed"}
-                response = client.post(path, json=extra, headers=headers)
-                assert response.status_code == 201
-                extra_path = path + "/" + str(response.json()["id"])
-                assert client.get(extra_path, headers=demo_headers).status_code == 404
-                assert (
-                    client.post(path, json=extra, headers=demo_headers).status_code == 403
-                )
-                assert (
-                    "example/reviewed"
-                    in client.get(route, headers=headers).json()["approved"]
-                )
-            assert client.get(extra_path, headers=headers).status_code == 404
-            assert client.post(extra_path + "/scans", headers=headers).status_code == 404
-            os.environ["DEVGUARD_OWNER_EXPIRES"] = str(int(time.time()) - 1)
-            assert client.get(url, headers=headers).status_code == 401
-            new_key = secrets.token_hex(32)
-            os.environ["DEVGUARD_OWNER_SHA256"] = hashlib.sha256(
-                new_key.encode()
-            ).hexdigest()
-            os.environ["DEVGUARD_OWNER_EXPIRES"] = str(int(time.time()) + 1000)
             assert (
-                client.get(url, headers={"Authorization": "Bearer " + new_key}).status_code
-                == 404
+                client.post(route, json={"name": "Dev"}, headers=headers).json()["name"]
+                == "Dev"
             )
-            assert client.get(url, headers=headers).status_code == 401
+            path = "/api/repositories"
+            assert (
+                client.post(
+                    path,
+                    json={"url": "https://github.com/pallets/markupsafe"},
+                    headers=headers,
+                ).status_code
+                == 403
+            )
+            grant = "/api/admin/accounts/" + dev
+            allow = {"approved": True, "admin": False}
+            assert client.post(grant, json=allow, headers=headers).status_code == 403
+            assert client.post(grant, json=allow, headers=root).status_code == 200
+            assert client.get("/api/admin", headers=root).status_code == 200
+            policy = "/api/admin/policy"
+            assert (
+                client.post(
+                    policy, headers=root, json={"slug": "bad/name.git", "enabled": True}
+                ).status_code
+                == 422
+            )
+            assert (
+                client.post(
+                    policy, headers=root, json={"slug": "sample/test", "enabled": True}
+                ).status_code
+                == 200
+            )
+            assert (
+                "sample/test" in client.get(route, headers=headers).json()["repositories"]
+            )
+            assert (
+                client.post(
+                    policy, headers=root, json={"slug": "sample/test", "enabled": False}
+                ).status_code
+                == 200
+            )
+            assert (
+                "sample/test"
+                not in client.get(route, headers=headers).json()["repositories"]
+            )
+            check_scanning(client, headers, demo_headers, second)
+            assert (
+                client.post(
+                    grant, json={**allow, "approved": False}, headers=root
+                ).status_code
+                == 200
+            )
+            repo = client.get(path, headers=headers).json()[0]
+            assert (
+                client.post(
+                    path + "/" + str(repo["id"]) + "/scans", headers=headers
+                ).status_code
+                == 403
+            )
+
+
+def check_scanning(client, headers, demo_headers, second):
+    route = "/api/account"
+    assert client.get("/api/scans/1", headers=headers).status_code == 404
+    path = "/api/repositories"
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as z:
+        z.writestr("root/x.py", "import os\nraise RuntimeError()")
+        z.writestr("root/.ruff.toml", "invalid")
+    with (
+        patch.object(snapshots, "github_head", return_value=("main", "a" * 40)) as remote,
+        patch.object(snapshots, "fetch", return_value=archive.getvalue()),
+    ):
+        for value in ["https://github.com/unlisted/project", "https://localhost/a/b"]:
+            assert client.post(path, json={"url": value}, headers=headers).status_code in (
+                403,
+                422,
+            )
+        remote.assert_not_called()
+        body = {"url": "https://github.com/pallets/markupsafe"}
+        response = client.post(path, json=body, headers=headers)
+        assert response.status_code == 201
+        owner_path = path + "/" + str(response.json()["id"])
+        assert client.post(path, json=body, headers=headers).status_code == 409
+        assert client.get(owner_path, headers=demo_headers).status_code == 404
+        assert client.post(owner_path + "/scans", headers=demo_headers).status_code == 404
+        result = client.post(owner_path + "/scans", headers=headers)
+        assert result.status_code == 202
+        url = "/api/scans/" + str(result.json()["id"])
+        for _ in range(100):
+            scan = client.get(url, headers=headers).json()
+            if scan["finished"]:
+                break
+            time.sleep(0.1)
+        assert scan["release"]["status"] == "INCOMPLETE"
+        issues = client.get(url + "/findings", headers=headers).json()
+        assert len(issues) == 1 and issues[0]["rule"] == "F401"
+        assert client.get(url, headers=demo_headers).status_code == 404
+        assert (
+            client.get(
+                "/api/findings/" + str(issues[0]["id"]), headers=demo_headers
+            ).status_code
+            == 404
+        )
+        with patch.object(demo, "allowance", return_value=False):
+            assert client.post(owner_path + "/scans", headers=headers).status_code == 429
+        with patch.object(access, "APPROVED", access.configured("example/reviewed")):
+            extra = {"url": "https://github.com/example/reviewed"}
+            response = client.post(path, json=extra, headers=headers)
+            assert response.status_code == 201
+            extra_path = path + "/" + str(response.json()["id"])
+            assert client.get(extra_path, headers=demo_headers).status_code == 404
+            assert client.post(path, json=extra, headers=demo_headers).status_code == 403
+            assert (
+                "example/reviewed"
+                in client.get(route, headers=headers).json()["repositories"]
+            )
+        assert client.get(extra_path, headers=headers).status_code == 404
+        assert client.post(extra_path + "/scans", headers=headers).status_code == 404
+        assert client.get(owner_path, headers=second).status_code == 404
+        assert client.get(url, headers=second).status_code == 404
+        assert client.get(url + "/comparison", headers=second).status_code == 404
+        assert (
+            client.get("/api/findings/" + str(issues[0]["id"]), headers=second).status_code
+            == 404
+        )
+        assert client.get("/api/scans", headers=second).json() == []
 
 
 def check():
@@ -116,7 +186,6 @@ def check():
     public = "https://devguard-x.vercel.app"
     first = {"X-DevGuard-Session": secrets.token_hex(32), "Origin": public}
     other = {"X-DevGuard-Session": secrets.token_hex(32)}
-    os.environ["DEVGUARD_OWNER_SHA256"] = ""
     with TestClient(app) as client:
         health = client.get("/api/health", headers=first)
         assert (
@@ -218,7 +287,7 @@ def check():
             == 201
         )
         assert client.get("/api/scans/1", headers=first).status_code == 404
-        check_owner(client, other)
+        check_accounts(client, other)
         demo.scans = demo.Budget(0)
         assert client.post("/api/repositories/2/scans", headers=other).status_code == 429
         demo.requests = demo.Budget(0)

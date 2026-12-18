@@ -9,3 +9,5 @@ Evidence protocol · 17 December 2026 · gpt-6.2-sol reported by the runtime. Re
 DGX-20261217-02, 17 December 2026. Codex, GPT-6 family. Exact variant, reasoning effort, selection reason and token usage unavailable.
 
 DGX-20261217-03. Runtime family GPT-6, Codex. Exact variant, effort, selection reason and token usage unavailable.
+
+DGX-20261218-04. Codex, GPT-6 family. Exact variant, effort, reason and token usage unavailable.

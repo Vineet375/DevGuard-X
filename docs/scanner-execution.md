@@ -1,0 +1,13 @@
+# Execution boundaries
+
+## Application scans
+
+The API owns the queue and one local worker. Jobs persist a scan ID, repository, commit, selection and start and finish times. Queued and old Pending jobs enter Preparing before snapshot retrieval, then Running. A duplicate active request is rejected. Worker dispatch failures produce Failed with an incomplete assessment. Startup marks unfinished active work Interrupted. Terminal results cannot be replayed through the worker. Selected outputs, findings, coverage and scoring commit together. Partially completed remains distinct from Completed. Cancellation and durable off-host dispatch are unavailable.
+
+Approved developers get three metadata import attempts and two scan starts per minute, ten starts per rolling day and fifty scans stored per account. The worker rechecks account and repository approval before downloading. Revocation blocks new work. A job already downloading may finish. Eight starts per minute globally, four outstanding jobs, single instance only. Historical usage survives policy removal. Use the administrator policy panel to manage up to twelve active slugs. Existing defaults and DEVGUARD_APPROVED_REPOS are seed policy. A stored revocation overrides them. Public GitHub snapshots only.
+
+## Independent CI quality check
+
+[Verify](../.github/workflows/verify.yml) runs an additional job for pushes to this repository. Credentials are not persisted by checkout. Trusted application dependencies build from the locked backend image. Only a ZIP from the current commit goes through stdin to the bounded [Ruff runner](../backend/app/quality_runner.py). It checks the exact repository, SHA syntax and run ID with attempt, applies the same archive limits and generated regular Python filenames, and ignores target configuration. Docker uses a non-root user, read-only root, temporary scratch space, no network, dropped capabilities, no new privileges, 48 processes, one CPU, 384 MiB and an outer 70-second timeout. No production variables, repository mounts or service credentials enter the container.
+
+A [separate validator](../scripts/check_report.py) checks the report against Git paths, SHA, job, version and bounded schema. A one-use receipt rejects repeated results in that workspace. CI reports a count, including the intentional seeded finding. No CI report is uploaded to the API. This job verifies a trusted self-snapshot only. It cannot receive user jobs. The same kernel is shared. A safe dispatch identity, independent target admission, durable job leases and authenticated result retrieval would be required to extend it. GitHub Actions alone provides no such guarantee. Imported Bandit remains disabled. See [coverage](architecture.md#profiles-and-dependency-coverage).

@@ -27,12 +27,14 @@ test("empty distributions stay zero", () => {
 test("only active jobs poll", () => {
   for (const status of [
     "Pending",
+    "Queued",
+    "Preparing",
     "Running",
     "Partially completed",
     "Failed",
     "Completed",
   ])
     expect(active({ status } as Scan)).toBe(
-      ["Pending", "Running"].includes(status),
+      ["Pending", "Queued", "Preparing", "Running"].includes(status),
     );
 });

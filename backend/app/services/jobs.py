@@ -13,7 +13,7 @@ from .snapshots import Invalid, snapshot
 worker = ThreadPoolExecutor(max_workers=1)
 slots = BoundedSemaphore(4)
 lock = Lock()
-ACTIVE = ("Pending", "Running")
+ACTIVE = ("Pending", "Queued", "Preparing", "Running")
 
 
 def fail(scan, reason):
@@ -27,13 +27,20 @@ def process(scan_id):
     try:
         with Session.begin() as db:
             scan = db.get(Scan, scan_id)
-            scan.status = "Running"
+            if not scan or scan.status not in ("Queued", "Pending") or scan.finished:
+                return
+            scan.status = "Preparing"
             repo = db.get(Repository, scan.repo_id)
         runs = []
         rows = []
         with TemporaryDirectory(prefix="devguard-") as tmp:
             folder = Path(tmp)
             files = snapshot(repo, scan.sha, folder, scan.selection.profile)
+            with Session.begin() as db:
+                current = db.get(Scan, scan_id)
+                if not current or current.status != "Preparing" or current.finished:
+                    return
+                current.status = "Running"
             for tool in TOOLS:
                 if (
                     tool == "pip-audit"
@@ -50,6 +57,14 @@ def process(scan_id):
                 rows.extend(items)
         with Session.begin() as db:
             current = db.get(Scan, scan_id)
+            if (
+                not current
+                or current.status != "Running"
+                or current.finished
+                or current.sha != scan.sha
+                or current.repo_id != repo.id
+            ):
+                return
             current.files = len(files)
             current.selection.excluded = files.excluded
             if not repo.demo:
@@ -68,8 +83,11 @@ def process(scan_id):
             current.finished = now()
     except Exception as exc:
         with Session.begin() as db:
+            current = db.get(Scan, scan_id)
+            if not current or current.finished:
+                return
             fail(
-                db.get(Scan, scan_id),
+                current,
                 str(exc)
                 if isinstance(exc, Invalid)
                 else "Snapshot or analysis failed. Check GitHub access, archive and tool limits.",

@@ -1,6 +1,6 @@
 import { describe, test, expect, vi, afterEach } from "vitest";
 import { resolveApi, endpoint } from "./config";
-import { api, signIn, signOut } from "./data";
+import { api, bindSession } from "./data";
 const production = "devguard-x.vercel.app";
 describe("API configuration", () => {
   test("only local pages default to the local API", () => {
@@ -53,7 +53,7 @@ test("network and proxy errors are explicit", async () => {
   await expect(api("/health")).rejects.toThrow(/unexpected response/);
 });
 
-test("owner key is never mixed with demo identity or included in health", async () => {
+test("account session is never mixed with demo identity or included in health", async () => {
   Object.assign(endpoint, resolveApi("https://example.org", production));
   const seen: Headers[] = [];
   vi.stubGlobal(
@@ -68,10 +68,11 @@ test("owner key is never mixed with demo identity or included in health", async 
     }),
   );
   await api("/health");
-  await signIn("a".repeat(64));
+  bindSession("test");
+  await api("/account");
   await api("/dashboard");
   await api("/health");
-  signOut();
+  bindSession("");
   await api("/dashboard");
   expect(seen.map((h) => h.has("Authorization"))).toEqual([
     false,
