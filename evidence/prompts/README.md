@@ -7,3 +7,5 @@ Recovered project attachments from the current conversation, in sequence: [initi
 [Master execution prompt 03](DGX-20261217-03.md) includes the owner's deployment and scan 6 observations.
 
 - [DGX-20261218-04](DGX-20261218-04.md) and [Render workspace confirmation](DGX-20261218-04-steering.md).
+
+- [Continuation DGX-20261219-04A](DGX-20261219-04A.md) resumes Prompt 04.

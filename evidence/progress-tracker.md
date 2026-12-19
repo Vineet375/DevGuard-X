@@ -22,3 +22,7 @@ Confirmed public health and dashboard connectivity. Recorded owner-observed coun
 ## Profiles and dependency coverage, 17 December 2026
 
 [Implementation and CI](sessions/DGX-20261217-03.md) passed. Owner enablement was confirmed on the prior API. [Live public acceptance](deployment/DGX-20261217-03/README.md) passed with that API and the new frontend. Render rollout and private owner checks for the new features remain open.
+
+## 18-19 December 2026
+
+[Account cutover](deployment/DGX-20261218-04/README.md) reached production. Auth email delivery, private acceptance, automatic Render deployment and user job isolation remain open.

@@ -1,0 +1,253 @@
+{
+  "site": "https://devguard-x.vercel.app",
+  "api": "https://devguard-x-api.onrender.com/api",
+  "started": "2026-12-18T12:59:31.498Z",
+  "scans": [
+    {
+      "initial": "Queued",
+      "slug": "synthetic/seeded",
+      "sha": "1a3f910a5a183ab7614d7af1103310eda421a40382e7633d982da79ff0a5cac3",
+      "files": 2,
+      "status": "Completed",
+      "executions": [
+        {
+          "id": 31,
+          "coverage": {
+            "state": "Complete",
+            "units": "files",
+            "eligible": 2,
+            "analysed": 2,
+            "skipped": 0,
+            "findings": 2,
+            "source": null,
+            "checked": null
+          },
+          "scanner": "Bandit",
+          "version": "1.9.4",
+          "status": "Completed",
+          "detail": "2 findings",
+          "seconds": 4.48
+        },
+        {
+          "id": 32,
+          "coverage": {
+            "state": "Complete",
+            "units": "files",
+            "eligible": 2,
+            "analysed": 2,
+            "skipped": 0,
+            "findings": 1,
+            "source": null,
+            "checked": null
+          },
+          "scanner": "Ruff",
+          "version": "0.17.7",
+          "status": "Completed",
+          "detail": "1 finding",
+          "seconds": 0.08
+        },
+        {
+          "id": 33,
+          "coverage": {
+            "state": "Complete",
+            "units": "pins",
+            "eligible": 1,
+            "analysed": 1,
+            "skipped": 0,
+            "findings": 5,
+            "source": "PyPI via pip-audit",
+            "checked": "2026-12-18T13:00:08.921896+00:00"
+          },
+          "scanner": "pip-audit",
+          "version": "2.10.1",
+          "status": "Completed",
+          "detail": "5 findings",
+          "seconds": 14.37
+        }
+      ],
+      "release": {
+        "id": 11,
+        "scores": {
+          "Security": 71,
+          "Code Quality": 96,
+          "Dependencies": 60,
+          "Overall": 74
+        },
+        "checks": [
+          {
+            "category": "Security",
+            "status": "BLOCKED",
+            "reason": "Review high or critical security findings."
+          },
+          {
+            "category": "Code Quality",
+            "status": "PASSED",
+            "reason": "Quality is at least 85."
+          },
+          {
+            "category": "Dependencies",
+            "status": "BLOCKED",
+            "reason": "Review every reported dependency advisory."
+          }
+        ],
+        "counts": {
+          "Low": 2,
+          "High": 1,
+          "Unknown": 5
+        },
+        "status": "BLOCKED"
+      },
+      "selection": {
+        "profile": "full",
+        "config": "python-v2",
+        "excluded": 0,
+        "inventory": null
+      }
+    },
+    {
+      "initial": "Queued",
+      "slug": "synthetic/improved",
+      "sha": "e526161ae80683cf8a5900c3675357b0709f644daf7febe7f409f13a5f482d30",
+      "files": 2,
+      "status": "Completed",
+      "executions": [
+        {
+          "id": 37,
+          "coverage": {
+            "state": "Complete",
+            "units": "files",
+            "eligible": 2,
+            "analysed": 2,
+            "skipped": 0,
+            "findings": 0,
+            "source": null,
+            "checked": null
+          },
+          "scanner": "Bandit",
+          "version": "1.9.4",
+          "status": "Completed",
+          "detail": "0 findings",
+          "seconds": 4.48
+        },
+        {
+          "id": 38,
+          "coverage": {
+            "state": "Complete",
+            "units": "files",
+            "eligible": 2,
+            "analysed": 2,
+            "skipped": 0,
+            "findings": 0,
+            "source": null,
+            "checked": null
+          },
+          "scanner": "Ruff",
+          "version": "0.17.7",
+          "status": "Completed",
+          "detail": "0 findings",
+          "seconds": 0.06
+        },
+        {
+          "id": 39,
+          "coverage": {
+            "state": "Complete",
+            "units": "pins",
+            "eligible": 1,
+            "analysed": 1,
+            "skipped": 0,
+            "findings": 0,
+            "source": "PyPI via pip-audit",
+            "checked": "2026-12-18T13:01:35.172725+00:00"
+          },
+          "scanner": "pip-audit",
+          "version": "2.10.1",
+          "status": "Completed",
+          "detail": "0 findings",
+          "seconds": 13.44
+        }
+      ],
+      "release": {
+        "id": 13,
+        "scores": {
+          "Security": 100,
+          "Code Quality": 100,
+          "Dependencies": 100,
+          "Overall": 100
+        },
+        "checks": [
+          {
+            "category": "Security",
+            "status": "PASSED",
+            "reason": "No high or critical findings."
+          },
+          {
+            "category": "Code Quality",
+            "status": "PASSED",
+            "reason": "Quality is at least 85."
+          },
+          {
+            "category": "Dependencies",
+            "status": "PASSED",
+            "reason": "No advisories returned for the checked pins."
+          }
+        ],
+        "counts": {},
+        "status": "PASSED"
+      },
+      "selection": {
+        "profile": "full",
+        "config": "python-v2",
+        "excluded": 0,
+        "inventory": null
+      }
+    }
+  ],
+  "pageErrors": 0,
+  "health": {
+    "status": "ok",
+    "mode": "demo",
+    "ai": false,
+    "revision": "de98cf749464080cd94797ba0d4d60f2be965b39",
+    "accounts": true,
+    "profiles": true
+  },
+  "home": 200,
+  "legacyRoute": 404,
+  "legacyCredential": 401,
+  "registrationForm": true,
+  "emailProvider": true,
+  "emailAutoConfirm": false,
+  "signupDisabled": false,
+  "invalidLogin": 400,
+  "recoveryForm": true,
+  "anonymousImport": 403,
+  "sessionIsolation": true,
+  "localGuidance": true,
+  "comparison": {
+    "previous": 11,
+    "compatible": true,
+    "previous_sha": "1a3f910a5a183ab7614d7af1103310eda421a40382e7633d982da79ff0a5cac3",
+    "current_sha": "1a3f910a5a183ab7614d7af1103310eda421a40382e7633d982da79ff0a5cac3",
+    "resolved": 0,
+    "unknown": 0,
+    "tools": [
+      "Bandit",
+      "Ruff",
+      "pip-audit"
+    ],
+    "added": 0,
+    "persistent": 8,
+    "absent": 0,
+    "deltas": {
+      "Security": 0,
+      "Code Quality": 0,
+      "Dependencies": 0,
+      "Overall": 0
+    },
+    "prior": "BLOCKED",
+    "current": "BLOCKED"
+  },
+  "mobileWidth": 390,
+  "mobileNavigation": true,
+  "finished": "2026-12-18T13:01:56.801Z"
+}
