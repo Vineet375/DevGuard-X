@@ -69,7 +69,7 @@ def test_identity(case, monkeypatch):
         "test." + base64.urlsafe_b64encode(json.dumps(claims).encode()).decode() + ".test"
     )
     if case == "valid":
-        assert identity.verify(token, "test") == (uid, sid)
+        assert identity.verify(token, "test") == (uid, sid, profile["email"])
     else:
         with pytest.raises(HTTPException) as e:
             identity.verify(token, "test")

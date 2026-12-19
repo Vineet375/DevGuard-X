@@ -43,6 +43,14 @@ try {
   await page.getByRole("link", { name: "Create account" }).click();
   await page.getByLabel("Email address").waitFor();
   await page.screenshot({ path: output + "Register.png", fullPage: true });
+  const password = page.getByLabel("Password", { exact: true });
+  await expect(password).toHaveAttribute("minlength", "6");
+  await password.fill("abcde");
+  expect(await password.evaluate((el) => el.validity.tooShort)).toBe(true);
+  await password.fill("abcdef");
+  expect(await password.evaluate((el) => el.validity.valid)).toBe(true);
+  report.passwordBoundary = [5, 6];
+  await password.fill("");
   report.registrationForm = true;
   await page.getByRole("link", { name: "Sign in" }).click();
   const config = await (await page.request.get(api + "/auth/config")).json();
@@ -78,6 +86,28 @@ try {
   await page.getByText("Forgot password?").click();
   await page.getByRole("button", { name: "Send recovery email" }).waitFor();
   report.recoveryForm = true;
+  await page.screenshot({ path: output + "Recovery.png", fullPage: true });
+  await page.goto(site + "/verify?error_code=otp_expired#error=access_denied");
+  await expect(page.getByRole("alert")).toContainText("invalid, expired");
+  await expect(page).toHaveURL(site + "/verify");
+  await expect(
+    page.getByRole("button", { name: "Resend verification email" }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({ path: output + "Verify.png", fullPage: true });
+  report.expiredCallback =
+    "simulated error URL stripped, resend action visible";
+  for (const path of ["/account", "/admin"]) {
+    const response = await page.request.get(api + path, {
+      headers: { "X-DevGuard-Session": randomBytes(32).toString("hex") },
+    });
+    expect(response.status()).toBe(403);
+    report[path] = response.status();
+  }
   await page.setViewportSize({ width: 1440, height: 980 });
   await page.goto(site);
   await choose.waitFor();

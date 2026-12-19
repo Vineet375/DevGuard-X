@@ -57,6 +57,27 @@ def test_redirect(monkeypatch):
         snapshots.github_head("a/b")
 
 
+@pytest.mark.parametrize("remaining", ["0", "1", None])
+def test_metadata_quota(monkeypatch, remaining):
+    monkeypatch.setattr(snapshots, "DEMO", True)
+    calls = []
+
+    @contextmanager
+    def remote(method, url, **options):
+        calls.append(url)
+        headers = {"x-ratelimit-remaining": remaining} if remaining else {}
+        yield type("Response", (), {"status_code": 403, "headers": headers})()
+
+    monkeypatch.setattr(snapshots.httpx, "stream", remote)
+    with pytest.raises(snapshots.Invalid):
+        snapshots.github_head("other/repo")
+    assert len(calls) == 1
+    message = "quota exhausted" if remaining == "0" else "HTTP 403"
+    with pytest.raises(snapshots.Invalid, match=message):
+        snapshots.github_head("pallets/markupsafe")
+    assert len(calls) == 2
+
+
 def test_incomplete_blocker():
     row = Finding(scanner="pip-audit", severity="Unknown", fingerprint="same")
     r = assess([ScannerExecution(scanner="pip-audit", status="Incomplete")], [row, row])

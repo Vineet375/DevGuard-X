@@ -17,6 +17,10 @@ class Invalid(ValueError):
     pass
 
 
+class MetadataLimit(Invalid):
+    """GitHub explicitly exhausted the public REST quota."""
+
+
 def parse_url(url):
     match = re.fullmatch(
         r"https://github\.com/([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)/([A-Za-z0-9_.-]{1,100}?)(?:\.git)?/?",
@@ -40,6 +44,12 @@ def fetch(url, limit=512000):
         follow_redirects=False,
         headers={"Accept-Encoding": "identity", "User-Agent": "DevGuard-X"},
     ) as res:
+        if (
+            res.status_code in (403, 429)
+            and url.startswith("https://api.github.com/repos/")
+            and res.headers.get("x-ratelimit-remaining") == "0"
+        ):
+            raise MetadataLimit("GitHub metadata quota exhausted. Try again later.")
         if (
             res.status_code != 200
             or res.headers.get("content-encoding", "identity") != "identity"

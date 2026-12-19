@@ -42,10 +42,18 @@ def check_accounts(client, demo_headers):
         assert client.get(route, headers=demo_headers).status_code == 403
         assert client.get(route, headers={**headers, **demo_headers}).status_code == 401
         with patch.object(
-            identity, "verify", side_effect=lambda t, k: (t.split(".")[1], str(uuid4()))
+            identity,
+            "verify",
+            side_effect=lambda t, k: (
+                t.split(".")[1],
+                str(uuid4()),
+                "demo@example.invalid",
+            ),
         ):
             user = client.get(route, headers=headers).json()
             assert not user["admin"] and not user["approved"]
+            assert user["status"] == "pending" and user["verified"]
+            assert user["email"] == "demo@example.invalid"
             assert client.get("/api/admin", headers=headers).status_code == 403
             assert (
                 client.post(
@@ -71,6 +79,25 @@ def check_accounts(client, demo_headers):
             assert client.post(grant, json=allow, headers=headers).status_code == 403
             assert client.post(grant, json=allow, headers=root).status_code == 200
             assert client.get("/api/admin", headers=root).status_code == 200
+            assert client.get("/api/admin", headers=demo_headers).status_code == 403
+            delegated = {**allow, "admin": True}
+            assert client.post(grant, json=delegated, headers=root).json()["admin"]
+            assert client.post(grant, json=allow, headers=headers).status_code == 403
+            assert client.get(route, headers=second).status_code == 200
+            assert (
+                client.post(
+                    "/api/admin/accounts/" + other, json=delegated, headers=headers
+                ).status_code
+                == 403
+            )
+            assert (
+                client.post(
+                    "/api/admin/accounts/" + admin, json=allow, headers=headers
+                ).status_code
+                == 403
+            )
+            assert client.post(grant, json=allow, headers=root).status_code == 200
+            assert client.get("/api/admin", headers=headers).status_code == 403
             policy = "/api/admin/policy"
             assert (
                 client.post(
@@ -105,6 +132,42 @@ def check_accounts(client, demo_headers):
                 == 200
             )
             repo = client.get(path, headers=headers).json()[0]
+            assert client.get(route, headers=headers).json()["status"] == "revoked"
+            assert (
+                client.post(
+                    grant, json={**allow, "suspended": True}, headers=root
+                ).status_code
+                == 422
+            )
+            pause = dict(approved=False, admin=False, suspended=True)
+            assert (
+                client.post(grant, json=pause, headers=root).json()["status"] == "suspended"
+            )
+            assert client.get(path, headers=headers).status_code == 403
+            assert client.get(route, headers=headers).json()["status"] == "suspended"
+            assert (
+                client.post(
+                    "/api/admin/accounts/" + admin, json=pause, headers=root
+                ).status_code
+                == 403
+            )
+            assert (
+                client.post(grant, json=allow, headers=root).json()["status"] == "approved"
+            )
+            assert client.get(path, headers=headers).status_code == 200
+            assert (
+                client.post(
+                    grant, json={**allow, "approved": False}, headers=root
+                ).status_code
+                == 200
+            )
+            from app.models import Audit
+
+            with Session() as db:
+                assert any(
+                    "suspended=True" in row.action
+                    for row in db.query(Audit).filter_by(actor=admin, target=dev)
+                )
             assert (
                 client.post(
                     path + "/" + str(repo["id"]) + "/scans", headers=headers

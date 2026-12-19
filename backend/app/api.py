@@ -215,6 +215,8 @@ def start(
         db.rollback()
         try:
             head = source.github_head(slug)
+        except source.MetadataLimit as exc:
+            raise HTTPException(503, str(exc)) from None
         except Exception:
             raise HTTPException(
                 502, "Could not refresh HEAD. Try repeating an existing scan."

@@ -19,6 +19,8 @@ The execution_coverage table stores measured counts, scope digest, status and ad
 
 ## Profiles and dependency coverage
 
+The demo resolves GitHub metadata live. An explicit REST quota exhaustion (403 or 429 with zero remaining) stops the operation with a retry message. A generic denial does not establish quota exhaustion. A repeat scan uses its recorded commit.
+
 Use the repository page to choose a profile, or send `profile` on POST /api/repositories/{id}/scans. Full is the default, including for list shortcuts. Bundled examples always use full. Repeat accepts no profile override and reuses the original SHA and profile with the current engine configuration. Older scans default to full on repeat but have no recorded profile to compare. The additive scan_selection table records profile, configuration revision (python-v2), excluded Python count and inventory totals. The history and results views expose the selection. A new profile or configuration makes the entire comparison unknown. Matching profiles still require matching completed tool versions and scope digests.
 
 | Profile | Paths |

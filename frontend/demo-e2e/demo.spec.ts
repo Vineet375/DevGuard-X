@@ -30,8 +30,8 @@ test("production build, demo API and separate sessions", async ({
   await expect(page.getByRole("button", { name: /Delete/ })).toHaveCount(0);
 });
 
-async function fakeAuth(page: import("@playwright/test").Page) {
-  const id = "00000000-0000-4000-8000-000000000001";
+async function fakeAuth(page: import("@playwright/test").Page, suffix = "1") {
+  const id = "00000000-0000-4000-8000-00000000000" + suffix;
   const user = {
     id,
     email: "developer@example.invalid",
@@ -46,6 +46,7 @@ async function fakeAuth(page: import("@playwright/test").Page) {
       const path = new URL(r.request().url()).pathname;
       if (path.endsWith("/logout")) return r.fulfill({ status: 204 });
       if (path.endsWith("/signup")) return r.fulfill({ json: user });
+      if (path.endsWith("/resend")) return r.fulfill({ json: {} });
       if (path.endsWith("/recover")) return r.fulfill({ json: {} });
       if (path.endsWith("/user")) return r.fulfill({ json: user });
       return r.fulfill({
@@ -66,11 +67,19 @@ test("registration, verification, recovery and reset forms", async ({
   await fakeAuth(page);
   await page.goto("/register");
   await page.getByLabel("Email address").fill("developer@example.invalid");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("only for browser fixtures");
+  const pw = page.getByLabel("Password", { exact: true });
+  await pw.fill("abcde");
+  await expect(pw).toHaveAttribute("minlength", "6");
+  expect(
+    await pw.evaluate((input: HTMLInputElement) => input.validity.tooShort),
+  ).toBe(true);
+  await pw.fill("abcdef");
+  await expect(page.getByText(/Fair ·/)).toBeVisible();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByLabel("Email code")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Resend available/ }),
+  ).toBeDisabled();
   await page.goto("/forgot");
   await page.getByLabel("Email address").fill("developer@example.invalid");
   await page.getByRole("button", { name: "Send recovery email" }).click();
@@ -158,4 +167,118 @@ test("approved workspace, URL validation and sign-out", async ({ page }) => {
     page.getByRole("button", { name: "Choose example" }),
   ).toBeVisible();
   await expect(page.getByText("pallets/markupsafe")).toHaveCount(0);
+});
+
+test("expired confirmation, PKCE resend and same-browser verification", async ({
+  page,
+}) => {
+  await fakeAuth(page);
+  await page.goto("/verify?error_code=otp_expired#error=access_denied");
+  await expect(page.getByRole("alert")).toContainText("invalid, expired");
+  await expect(page).toHaveURL(/\/verify$/);
+  await page.getByLabel("Email address").fill("developer@example.invalid");
+  const request = page.waitForRequest(
+    (r) => r.url().includes("/auth/v1/resend") && r.method() === "POST",
+  );
+  await page.getByRole("button", { name: "Resend verification email" }).click();
+  const sent = await request;
+  expect(new URL(sent.url()).searchParams.get("redirect_to")).toBe(
+    "https://devguard-x.vercel.app/verify",
+  );
+  expect(sent.postDataJSON().type).toBe("signup");
+  expect(sent.postDataJSON().code_challenge_method).toBe("s256");
+  await expect(page.getByText(/Request accepted/)).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: /Resend available/ }),
+  ).toBeDisabled();
+  const callback = await page.context().newPage();
+  await fakeAuth(callback);
+  await callback.goto("/verify?code=fixture");
+  await expect(callback).toHaveURL(/\/account$/);
+  await expect(callback.getByText("Email verified")).toBeVisible();
+});
+
+test("unconfirmed login guides users to resend and respects provider limits", async ({
+  page,
+}) => {
+  await fakeAuth(page);
+  await page.route("**/auth/v1/token?*", (r) =>
+    r.fulfill({
+      status: 400,
+      json: {
+        error_code: "email_not_confirmed",
+        message: "Email not confirmed",
+      },
+    }),
+  );
+  await page.route("**/auth/v1/resend?*", (r) =>
+    r.fulfill({ status: 429, json: { message: "Rate limited" } }),
+  );
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill("developer@example.invalid");
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("only for browser fixtures");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText(/Email not verified/)).toBeVisible();
+  await page.getByText("Resend verification email").click();
+  await expect(page.getByRole("alert")).toContainText("Too many requests");
+  await expect(
+    page.getByRole("button", { name: /Resend available/ }),
+  ).toBeDisabled();
+});
+
+test("access refresh follows admin approval, revocation and suspension", async ({
+  page,
+  browser,
+}) => {
+  const admin = await browser.newPage();
+  for (const [tab, id] of [
+    [page, "3"],
+    [admin, "2"],
+  ] as const) {
+    await fakeAuth(tab, id);
+    await tab.goto("/login");
+    await tab.getByLabel("Email address").fill("developer@example.invalid");
+    await tab
+      .getByLabel("Password", { exact: true })
+      .fill("only for browser fixtures");
+    await tab.getByRole("button", { name: "Sign in" }).click();
+    await expect(tab.getByRole("link", { name: "My profile" })).toBeVisible();
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    page.getByText("Pending approval", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Access management")).toHaveCount(0);
+  const check = page.getByRole("button", { name: "Check access" });
+  await check.click();
+  await expect(page.getByText(/Access refreshed. Pending/)).toBeVisible();
+  await admin.getByText("Access management").click();
+  const row = admin.locator(".identity").filter({ hasText: "000000000003" });
+  await row.getByText("Approve scans").click();
+  await expect(row.getByText("Revoke scans")).toBeVisible();
+  await check.click();
+  await expect(page.getByText(/Open repositories/)).toBeVisible();
+  await row.getByText("Revoke scans").click();
+  await expect(row.getByText("Scan access revoked")).toBeVisible();
+  await check.click();
+  await expect(
+    page.getByText("Scan access revoked", { exact: true }),
+  ).toBeVisible();
+  admin.once("dialog", (d) => d.accept());
+  await row.getByText("Suspend workspace").click();
+  await expect(row.getByText("Workspace suspended")).toBeVisible();
+  await check.click();
+  await expect(
+    page.getByText("Workspace suspended", { exact: true }),
+  ).toBeVisible();
+  await admin.getByText("My profile").click();
+  await admin.getByText("Change password").click();
+  await expect(admin.getByLabel("Password", { exact: true })).toHaveAttribute(
+    "minlength",
+    "12",
+  );
+  await admin.close();
 });

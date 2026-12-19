@@ -14,7 +14,7 @@ if __name__ == "__main__":
             DATABASE_URL="",
             DEVGUARD_DATA=scratch,
             SUPABASE_PUBLISHABLE_KEY="sb_publishable_" + "x" * 24,
-            DEVGUARD_ADMIN_UUID="",
+            DEVGUARD_ADMIN_UUID="00000000-0000-4000-8000-000000000002",
         )
         from app import identity
         from app.database import initialize
@@ -25,11 +25,16 @@ if __name__ == "__main__":
         initialize(Base.metadata)
         with Session.begin() as db:
             db.add(Account(uid=uid, approved=True))
+            db.add(Account(uid=uid[:-1] + "2", approved=True))
 
         def provider(token, key):
-            if token != "test." + uid + ".fixture":
+            subject = token.split(".")[1]
+            if (
+                subject not in {uid, uid[:-1] + "2", uid[:-1] + "3"}
+                or token != "test." + subject + ".fixture"
+            ):
                 raise identity.reject()
-            return uid, "fixture"
+            return subject, "fixture", "developer@example.invalid"
 
         identity.verify = provider
         uvicorn.run(app, host="127.0.0.1", port=18000)

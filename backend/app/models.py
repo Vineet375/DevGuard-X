@@ -162,7 +162,14 @@ class Account(Base):
     name = Column(String(60), nullable=False, default="")
     admin = Column(Boolean, nullable=False, default=False)
     approved = Column(Boolean, nullable=False, default=False)
+    restriction = relationship("Restriction", uselist=False, lazy="joined")
     created = Column(String, nullable=False, default=now)
+
+
+class Restriction(Base):
+    __tablename__ = "account_restrictions"
+    uid = Column(ForeignKey("accounts.uid"), primary_key=True)
+    status = Column(String(12), nullable=False)
 
 
 class Policy(Base):

@@ -8,6 +8,23 @@ const site = "https://devguard-x.vercel.app";
 const project = "https://jlqgrflhkamrfgcocjpw.supabase.co";
 const storageKey = "dgx-account-v1";
 const path = location.pathname;
+const callback = ["/verify", "/reset"].includes(path);
+let invalidLink =
+  callback &&
+  Boolean(
+    location.hash ||
+    (location.search && !new URLSearchParams(location.search).get("code")),
+  );
+const cooldownKey = "dgx-verification-after";
+function startCooldown() {
+  localStorage.setItem(cooldownKey, String(Date.now() + 60000));
+}
+function remaining() {
+  return Math.max(
+    0,
+    Math.ceil((Number(localStorage.getItem(cooldownKey)) - Date.now()) / 1000),
+  );
+}
 let code = ["/verify", "/reset"].includes(path)
   ? new URLSearchParams(location.search).get("code")
   : null;
@@ -18,6 +35,10 @@ type Member = {
   name: string;
   admin: boolean;
   approved: boolean;
+  designated: boolean;
+  status: "approved" | "pending" | "revoked" | "suspended";
+  email: string;
+  verified: boolean;
   repositories: string[];
 };
 type Client = SupabaseClient;
@@ -30,7 +51,9 @@ async function connect() {
   const { createClient } = await import("@supabase/supabase-js");
   // Share only the PKCE verifier across email tabs. Keep sessions tab-local.
   const store = (key: string) =>
-    key === storageKey + "-code-verifier" ? localStorage : sessionStorage;
+    key.startsWith(storageKey + "-") && key.endsWith("-code-verifier")
+      ? localStorage
+      : sessionStorage;
   client = createClient(project, config.key, {
     auth: {
       flowType: "pkce",
@@ -56,7 +79,9 @@ async function logout() {
     sessionStorage.setItem("dgx-logout-warning", "1");
   } finally {
     sessionStorage.removeItem(storageKey);
-    localStorage.removeItem(storageKey + "-code-verifier");
+    for (const key of Object.keys(localStorage))
+      if (key.startsWith(storageKey + "-") && key.endsWith("-code-verifier"))
+        localStorage.removeItem(key);
     location.replace("/");
   }
 }
@@ -65,8 +90,17 @@ export function useAccount(health?: Health) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
   const [tick, setTick] = useState(0);
+  const [checked, setChecked] = useState(false);
+  const [linkError, setLinkError] = useState(false);
   const enabled = !!health?.accounts;
-  const reload = () => setTick((v) => v + 1);
+  const reload = () => {
+    setBusy(true);
+    setTick((v) => v + 1);
+  };
+  const checkAccess = () => {
+    setChecked(true);
+    reload();
+  };
   const go = useNavigate();
   const accountRoute = [
     "/login",
@@ -101,14 +135,15 @@ export function useAccount(health?: Health) {
       try {
         const sdk = await (initialized ??= connect());
         if (!live) return;
+        if (invalidLink) {
+          invalidLink = false;
+          setLinkError(true);
+        }
         if (code) {
           const received = code;
           code = null;
           const { error } = await sdk.auth.exchangeCodeForSession(received);
-          if (error)
-            throw Error(
-              "This link is invalid or expired. Request another in the same browser.",
-            );
+          if (error) setLinkError(true);
         }
         const { data, error } = await sdk.auth.getSession();
         if (!live) return;
@@ -134,11 +169,20 @@ export function useAccount(health?: Health) {
         if (record.uid !== uid) throw Error("Session changed. Sign in again.");
         setUser(record);
         if (
+          !record.approved &&
+          !["/admin", "/reset", "/account"].includes(location.pathname)
+        ) {
+          go("/account", { replace: true });
+          return;
+        }
+        if (
           ["/login", "/verify", "/register", "/forgot"].includes(
             location.pathname,
           )
         )
-          go("/", { replace: true });
+          go(location.pathname === "/verify" ? "/account" : "/", {
+            replace: true,
+          });
       } catch (e) {
         if (live) {
           if (!client) initialized = undefined;
@@ -159,7 +203,16 @@ export function useAccount(health?: Health) {
       window.removeEventListener("account-expired", expired);
     };
   }, [health?.mode, enabled, tick, accountRoute]);
-  return { user, error, busy, reload, enabled };
+  return {
+    user,
+    error,
+    busy,
+    reload,
+    enabled,
+    checked,
+    checkAccess,
+    linkError,
+  };
 }
 type State = ReturnType<typeof useAccount>;
 export function AccountMenu({ session: s }: { session: State }) {
@@ -171,7 +224,6 @@ export function AccountMenu({ session: s }: { session: State }) {
       <div className="panel identity">
         <UserRound size={18} />
         <Link to="/account">{s.user.name || "My profile"}</Link>
-        <span>{s.user.admin ? "Administrator" : "Developer"}</span>
         {s.user.admin && <Link to="/admin">Access management</Link>}
         <button onClick={logout}>Sign out</button>
       </div>
@@ -211,14 +263,71 @@ const titles: Record<string, string> = {
   "/forgot": "Reset your password",
   "/reset": "Choose a new password",
 };
+const statuses = {
+  pending: "Pending approval",
+  approved: "Approved",
+  revoked: "Scan access revoked",
+  suspended: "Workspace suspended",
+};
+function PasswordHint({ value, min }: { value: string; min: number }) {
+  const length = Array.from(value).length;
+  const score = !length
+    ? 0
+    : length < min || new Set(value).size < 4
+      ? 1
+      : length < 12
+        ? 2
+        : length < 16
+          ? 3
+          : 4;
+  return (
+    <div className="strength">
+      <meter
+        aria-label="Password strength"
+        max={4}
+        low={2}
+        high={3}
+        optimum={4}
+        value={score}
+      />
+      <small aria-live="polite">
+        {["", "Weak · ", "Fair · ", "Good · ", "Strong · "][score]}At least{" "}
+        {min} characters. A unique passphrase of 16 or more is best.
+      </small>
+    </div>
+  );
+}
+function deliveryError(error: { status?: number; code?: string }) {
+  if (error.status === 429)
+    return "Too many requests. Email delivery is limited. Wait up to an hour before trying again.";
+  if (error.code === "weak_password")
+    return "Choose a longer, less predictable password.";
+  if (error.code === "email_address_not_authorized" || error.status === 500)
+    return "Email delivery is restricted. Contact the administrator to check the mail provider.";
+  return "Request failed. Check the address and try again later.";
+}
 export function AccountPage({ session: s }: { session: State }) {
-  const p = useLocation().pathname;
+  const { pathname: p, state } = useLocation();
   const go = useNavigate();
   const [msg, notice] = useState("");
   const [error, problem] = useState("");
   const [sending, setSending] = useState(false);
+  const [wait, setWait] = useState(remaining);
+  const [resending, setResending] = useState(false);
+  const [passwordText, setPasswordText] = useState("");
+  const min = s.user?.admin ? 12 : 6;
+  useEffect(() => {
+    if (p !== "/verify") return;
+    const timer = setInterval(() => setWait(remaining()), 1000);
+    return () => clearInterval(timer);
+  }, [p]);
   const user = s.user;
-  if (s.busy) return <p role="status">Checking your session…</p>;
+  if (s.busy)
+    return (
+      <p role="status">
+        {s.checked ? "Checking workspace access…" : "Checking your session…"}
+      </p>
+    );
   if (s.error)
     return (
       <div className="panel access">
@@ -232,8 +341,7 @@ export function AccountPage({ session: s }: { session: State }) {
         Account access is unavailable. <Link to="/">Open public demo</Link>
       </p>
     );
-  if (p === "/admin" && user?.admin)
-    return <Administration refresh={s.reload} />;
+  if (p === "/admin" && user?.admin) return <Administration actor={user} />;
   if (!user && !titles[p])
     return (
       <Link className="button" to="/login">
@@ -253,7 +361,9 @@ export function AccountPage({ session: s }: { session: State }) {
       : reset || forgot
         ? KeyRound
         : ShieldCheck;
-  async function submit(form: HTMLFormElement) {
+  async function submit(form: HTMLFormElement, resend = false) {
+    if (sending || (resend && remaining() > 0)) return;
+    setResending(resend);
     setSending(true);
     notice("");
     problem("");
@@ -270,6 +380,22 @@ export function AccountPage({ session: s }: { session: State }) {
       }
       const sdk = await (initialized ??= connect());
       const auth = sdk.auth;
+      if (resend && verify) {
+        startCooldown();
+        setWait(remaining());
+        const { error } = await auth.resend({
+          type: "signup",
+          email,
+          options: { emailRedirectTo: site + "/verify" },
+        });
+        if (error) throw Error(deliveryError(error));
+        notice(
+          "Request accepted. If verification is needed, check your inbox and spam folder for the newest link.",
+        );
+        return;
+      }
+      if ((register || (reset && user)) && Array.from(password).length < min)
+        throw Error("Use at least " + min + " characters.");
       if (reset && user) {
         if (password !== value("confirm")) throw Error("Passwords must match.");
         const { error } = await auth.updateUser({ password });
@@ -284,12 +410,9 @@ export function AccountPage({ session: s }: { session: State }) {
         const { error } = await auth.resetPasswordForEmail(email, {
           redirectTo: site + "/reset",
         });
-        if (error)
-          throw Error(
-            "Recovery request failed. Check delivery settings or try again later.",
-          );
+        if (error) throw Error(deliveryError(error));
         notice(
-          "If the account exists, check your inbox for recovery instructions.",
+          "If the account exists, check your inbox and spam folder. Open the newest recovery link in this browser.",
         );
         return;
       }
@@ -312,16 +435,23 @@ export function AccountPage({ session: s }: { session: State }) {
           password,
           options: { emailRedirectTo: site + "/verify" },
         });
-        if (error)
-          throw Error(
-            "Could not register. Check your email and password or try again later.",
-          );
+        if (
+          error &&
+          error.code !== "user_already_exists" &&
+          error.code !== "email_exists"
+        )
+          throw Error(deliveryError(error));
         if (!data.session) {
-          go("/verify");
+          startCooldown();
+          go("/verify", { state: { email } });
           return;
         }
       } else {
         const { error } = await auth.signInWithPassword({ email, password });
+        if (error?.code === "email_not_confirmed") {
+          go("/verify", { state: { email, unconfirmed: true } });
+          return;
+        }
         if (error)
           throw Error(
             error.status === 429
@@ -329,57 +459,111 @@ export function AccountPage({ session: s }: { session: State }) {
               : "Check your credentials and confirm your email before signing in.",
           );
       }
-      location.replace("/");
+      location.replace(verify || register ? "/account" : "/");
     } catch (e) {
       problem((e as Error).message);
     } finally {
       setSending(false);
+      setResending(false);
     }
   }
   return (
     <section className="panel access">
       <Icon size={30} color="var(--blue)" />
       <h1>{title}</h1>
+      {(verify || reset) && s.linkError && (
+        <p role="alert" className="problem">
+          This link is invalid, expired or already used. Try signing in if you
+          verified your email, or request a fresh link in this browser.
+        </p>
+      )}
       {account ? (
         <>
-          <p>
-            {user.name || "Developer"} ·{" "}
-            {user.admin ? "Administrator" : "Developer"}
-          </p>
-          <code>{user.uid}</code>
-          {!user.approved ? (
-            <div className="pending">
-              <strong>Pending approval</strong>
+          <dl className="facts">
+            <dt>Display name</dt>
+            <dd>{user.name || "Not set"}</dd>
+            <dt>Email</dt>
+            <dd>{user.email}</dd>
+            <dt>Verification</dt>
+            <dd className={user.verified ? "verified" : ""}>
+              {user.verified ? "Email verified" : "Verification unavailable"}
+            </dd>
+            <dt>Role</dt>
+            <dd>{user.admin ? "Administrator" : "Developer"}</dd>
+            <dt>Approval</dt>
+            <dd>
+              {statuses[user.status] ??
+                (user.approved ? "Approved" : "Pending approval")}
+            </dd>
+            <dt>Workspace</dt>
+            <dd>{user.approved ? "Scanning enabled" : "Scanning disabled"}</dd>
+          </dl>
+          <div className="pending">
+            {user.approved ? (
+              <Link to="/repositories">Open repositories →</Link>
+            ) : (
               <p>
-                An administrator must approve repository scans. Share your
-                account ID with your administrator.
+                Ask an administrator to review your account ID. Email
+                verification and repository approval are separate steps.
               </p>
-              <button onClick={s.reload}>Check access</button>
-            </div>
-          ) : (
-            <Link to="/repositories">Open repositories →</Link>
-          )}
+            )}
+            <code>{user.uid}</code>
+            <button onClick={s.checkAccess}>Check access</button>
+            {s.checked && (
+              <p role="status">
+                Access refreshed.{" "}
+                {user.approved
+                  ? "Your workspace is ready."
+                  : statuses[user.status] + "."}
+              </p>
+            )}
+          </div>
+          <Link to="/reset">Change password</Link>
         </>
       ) : (
         <p>
-          {verify
-            ? "Follow the verification link or enter a code if your email contains one."
-            : forgot
-              ? "Enter the address you used to register."
-              : register
-                ? "Create a private workspace. Repository scans require approval."
-                : reset
-                  ? user
-                    ? "Use at least 12 characters. Saving signs you out."
-                    : "Open the recovery link or enter your email recovery code."
-                  : "Access your repositories, reports and scan history."}
+          {verify ? (
+            <>
+              {state?.unconfirmed && <strong>Email not verified. </strong>}Check
+              your inbox and spam folder. Open the newest link in the same
+              browser that requested it. If you already have an account, sign in
+              or reset your password. Use a code only if your email includes
+              one.
+            </>
+          ) : forgot ? (
+            "Enter the address you used to register."
+          ) : register ? (
+            "Confirm your email to create a workspace. An administrator approves repository scans separately."
+          ) : reset ? (
+            user ? (
+              "Saving signs you out. If you need to sign in again, request a recovery link."
+            ) : (
+              "Open the recovery link in this browser or enter the code from your recovery email."
+            )
+          ) : (
+            "Access your repositories, reports and scan history."
+          )}
         </p>
+      )}
+      {verify && (
+        <small>
+          Delivery is limited to project team addresses while the default email
+          service is in use. The project can send two emails per hour.
+        </small>
       )}
       <form
         key={user?.uid ?? "guest"}
         onSubmit={(e) => {
           e.preventDefault();
-          void submit(e.currentTarget);
+          const resend =
+            (e.nativeEvent as SubmitEvent).submitter?.id === "resend";
+          if (resend) {
+            const input = e.currentTarget.elements.namedItem(
+              "email",
+            ) as HTMLInputElement;
+            if (!input.reportValidity()) return;
+          }
+          void submit(e.currentTarget, resend);
         }}
       >
         {account ? (
@@ -399,6 +583,7 @@ export function AccountPage({ session: s }: { session: State }) {
                 Email address
                 <input
                   name="email"
+                  defaultValue={verify ? state?.email : ""}
                   autoComplete="email"
                   type="email"
                   required
@@ -426,14 +611,21 @@ export function AccountPage({ session: s }: { session: State }) {
                       required
                       type="password"
                       name="password"
-                      minLength={register || reset ? 12 : 1}
+                      minLength={register || reset ? min : 1}
+                      onChange={
+                        register || reset
+                          ? (e) => setPasswordText(e.target.value)
+                          : undefined
+                      }
                       maxLength={128}
                       autoComplete={
                         register || reset ? "new-password" : "current-password"
                       }
                     />
                   </label>
-                  {register && <small>At least 12 characters</small>}
+                  {(register || reset) && (
+                    <PasswordHint value={passwordText} min={min} />
+                  )}
                   {reset && (
                     <label>
                       Confirm password
@@ -456,8 +648,11 @@ export function AccountPage({ session: s }: { session: State }) {
           </p>
         )}
         {msg && <p role="status">{msg}</p>}
-        <button disabled={sending} className="primary">
-          {sending
+        <button
+          disabled={sending || (account && user.status === "suspended")}
+          className="primary"
+        >
+          {sending && !resending
             ? "Please wait…"
             : account
               ? "Save profile"
@@ -469,6 +664,20 @@ export function AccountPage({ session: s }: { session: State }) {
                     ? "Update password"
                     : title}
         </button>
+        {verify && (
+          <button
+            type="submit"
+            id="resend"
+            formNoValidate
+            disabled={sending || wait > 0}
+          >
+            {resending
+              ? "Requesting email…"
+              : wait > 0
+                ? "Resend available in " + wait + "s"
+                : "Resend verification email"}
+          </button>
+        )}
       </form>
       {!account && (
         <div className="accountLinks">
@@ -480,6 +689,7 @@ export function AccountPage({ session: s }: { session: State }) {
           ) : (
             <Link to="/login">Sign in</Link>
           )}
+          {(verify || reset) && <Link to="/forgot">Request recovery link</Link>}
           {forgot && <Link to="/reset">Enter recovery code</Link>}
           {p === "/login" && <Link to="/verify">Verify email</Link>}
         </div>
@@ -488,7 +698,7 @@ export function AccountPage({ session: s }: { session: State }) {
   );
 }
 
-function Administration({ refresh }: { refresh: () => void }) {
+function Administration({ actor }: { actor: Member }) {
   const data = useData<{
     users: (Member & { scans: number })[];
     repositories: string[];
@@ -502,7 +712,6 @@ function Administration({ refresh }: { refresh: () => void }) {
     try {
       await api("/admin/" + path, "POST", body);
       data.retry();
-      refresh();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -532,29 +741,65 @@ function Administration({ refresh }: { refresh: () => void }) {
               {u.uid} · {u.scans} scans
             </p>
           </div>
-          <button
-            disabled={busy}
-            onClick={() =>
-              post("accounts/" + u.uid, {
-                approved: !u.approved,
-                admin: u.admin,
-              })
-            }
-          >
-            {u.approved ? "Revoke scans" : "Approve scans"}
-          </button>
-          <button
-            disabled={busy}
-            onClick={() => {
-              if (confirm("Change administrator access for " + u.uid + "?"))
-                void post("accounts/" + u.uid, {
-                  approved: u.approved,
-                  admin: !u.admin,
-                });
-            }}
-          >
-            {u.admin ? "Remove admin" : "Make admin"}
-          </button>
+          <span>{statuses[u.status]}</span>
+          {u.uid !== actor.uid &&
+            !u.designated &&
+            (!u.admin || actor.designated) && (
+              <>
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    post("accounts/" + u.uid, {
+                      approved: !u.approved,
+                      admin: u.admin,
+                    })
+                  }
+                >
+                  {u.approved
+                    ? "Revoke scans"
+                    : u.status === "suspended"
+                      ? "Restore and approve"
+                      : "Approve scans"}
+                </button>
+                {!u.admin && u.status !== "suspended" && (
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      if (
+                        confirm(
+                          "Suspend all workspace access for " + u.uid + "?",
+                        )
+                      )
+                        void post("accounts/" + u.uid, {
+                          approved: false,
+                          admin: false,
+                          suspended: true,
+                        });
+                    }}
+                  >
+                    Suspend workspace
+                  </button>
+                )}
+                {actor.designated && u.status !== "suspended" && (
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      if (
+                        confirm(
+                          "Change administrator access for " + u.uid + "?",
+                        )
+                      )
+                        void post("accounts/" + u.uid, {
+                          approved: u.approved,
+                          admin: !u.admin,
+                        });
+                    }}
+                  >
+                    {u.admin ? "Remove admin" : "Make admin"}
+                  </button>
+                )}
+              </>
+            )}
         </div>
       ))}
       <h2>Approved repositories</h2>

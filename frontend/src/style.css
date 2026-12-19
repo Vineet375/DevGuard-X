@@ -897,6 +897,29 @@ dialog hr {
 .management h2 {
   margin: 0;
 }
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 16px;
+  margin: 0;
+}
+.facts dt {
+  color: var(--muted);
+}
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+.facts .verified {
+  color: #69e2b7;
+}
+.strength meter {
+  width: 100%;
+}
+.access button:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
 .access form,
 .access label {
   display: grid;

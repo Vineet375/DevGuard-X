@@ -31,3 +31,5 @@
 - [Recovery verification](sessions/DGX-20261218-04.md#pre-release-verification-and-correction) includes the CI failure, local reproduction and corrected browser assertions.
 
 - [Account rollout](deployment/DGX-20261218-04/README.md) includes AUTH, SCAN and CLOUD acceptance results. [Continuation](sessions/DGX-20261219-04A.md) records publication review.
+
+- [DGX-20261219-04B](sessions/DGX-20261219-04B.md) spans all eight stages from the failed owner workflow to the verified administrator import and CI gate. Includes the [corrective prompt](prompts/DGX-20261219-04B.md), [approvals](prompts/DGX-20261219-04B-steering.md), [responses](responses/DGX-20261219-04B.md) and [measurements](metrics/DGX-20261219-04B.md).
