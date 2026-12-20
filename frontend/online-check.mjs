@@ -17,7 +17,10 @@ try {
     viewport: { width: 1440, height: 980 },
   });
   page.on("pageerror", () => report.pageErrors++);
-  const health = await page.request.get(api + "/health", { timeout: 100000 });
+  // Only idempotent reads retry a reset TCP connection. Never replay a scan.
+  const read = (path) =>
+    page.request.get(api + path, { maxRetries: 2, timeout: 100000 });
+  const health = await read("/health");
   expect(health.status()).toBe(200);
   const { status, mode, ai, revision, accounts, profiles } =
     await health.json();
@@ -31,10 +34,11 @@ try {
   const choose = page.getByRole("button", { name: "Choose example" });
   await choose.waitFor();
   expect(accounts).toBe(true);
-  report.legacyRoute = (await page.request.get(api + "/workspace")).status();
+  report.legacyRoute = (await read("/workspace")).status();
   expect(report.legacyRoute).toBe(404);
   report.legacyCredential = (
     await page.request.get(api + "/account", {
+      maxRetries: 2,
       headers: { Authorization: "Bearer " + randomBytes(32).toString("hex") },
     })
   ).status();
@@ -53,17 +57,22 @@ try {
   await password.fill("");
   report.registrationForm = true;
   await page.getByRole("link", { name: "Sign in" }).click();
-  const config = await (await page.request.get(api + "/auth/config")).json();
+  const config = await (await read("/auth/config")).json();
   expect(config.url).toBe("https://jlqgrflhkamrfgcocjpw.supabase.co");
-  const settings = await page.request.get(config.url + "/auth/v1/settings", {
+  // Playwright request exceptions print headers, including the publishable key.
+  const settings = await fetch(config.url + "/auth/v1/settings", {
     headers: { apikey: config.key },
+    redirect: "error",
+    signal: AbortSignal.timeout(20000),
   });
-  if (settings.ok()) {
-    const info = await settings.json();
-    report.emailProvider = info.external?.email;
-    report.emailAutoConfirm = info.mailer_autoconfirm;
-    report.signupDisabled = info.disable_signup;
-  }
+  expect(settings.status).toBe(200);
+  const info = await settings.json();
+  report.emailProvider = info.external?.email;
+  report.emailAutoConfirm = info.mailer_autoconfirm;
+  report.signupDisabled = info.disable_signup;
+  expect(report.emailProvider).toBe(true);
+  expect(report.emailAutoConfirm).toBe(false);
+  expect(report.signupDisabled).toBe(false);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByLabel("Email address").waitFor();
   await page.screenshot({ path: output + "Login.png", fullPage: true });
@@ -103,6 +112,7 @@ try {
     "simulated error URL stripped, resend action visible";
   for (const path of ["/account", "/admin"]) {
     const response = await page.request.get(api + path, {
+      maxRetries: 2,
       headers: { "X-DevGuard-Session": randomBytes(32).toString("hex") },
     });
     expect(response.status()).toBe(403);
@@ -217,6 +227,12 @@ try {
       s.release.scores.Overall,
     ]),
   );
+} catch (error) {
+  // Do not print request headers, form contents or provider error payloads.
+  const line = error.stack?.match(/online-check\.mjs:\d+/)?.[0];
+  const reason = error.cause?.code ?? error.code ?? error.name;
+  console.error("Production check failed", reason, line);
+  process.exitCode = 1;
 } finally {
   writeFileSync(output + "online.json", JSON.stringify(report, null, 2) + "\n");
   await browser.close();
