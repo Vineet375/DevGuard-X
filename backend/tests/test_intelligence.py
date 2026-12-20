@@ -60,7 +60,9 @@ def test_malformed_or_limited():
 
 
 def test_profiles_and_history(client, monkeypatch):
-    monkeypatch.setattr(snapshots, "github_head", lambda _: ("main", "f" * 40))
+    monkeypatch.setattr(
+        snapshots, "github_head", lambda _: ("main", "f" * 40, {"github_id": "9"})
+    )
     monkeypatch.setattr(
         snapshots,
         "fetch",

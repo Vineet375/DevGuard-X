@@ -15,6 +15,52 @@ from app.services import snapshots
 from fastapi.testclient import TestClient
 
 
+def check_requests(client, headers, root, second, demo_headers):
+    from app.models import Audit
+
+    path = "/api/repository-requests"
+    proposal = {"url": "https://github.com/example/widget.git"}
+    for h in [second, demo_headers]:
+        assert client.post(path, json=proposal, headers=h).status_code == 403
+    assert (
+        client.post(path, json={"url": "file:///tmp"}, headers=headers).status_code == 422
+    )
+    with patch.object(snapshots, "github_head") as remote:
+        row = client.post(path, json=proposal, headers=headers).json()[0]
+        assert row["slug"] == "example/widget" and row["status"] == "Pending"
+        assert (
+            client.post(path, json={"url": "Example/widget"}, headers=headers).status_code
+            == 409
+        )
+        assert client.get("/api/account", headers=second).json()["requests"] == []
+        assert (
+            client.get("/api/admin", headers=root).json()["requests"][0]["id"] == row["id"]
+        )
+        decision = "/api/admin/requests/" + str(row["id"])
+        approve = {"approve": True}
+        assert client.post(decision, json=approve, headers=headers).status_code == 403
+        assert (
+            client.post(decision, json={"approve": False}, headers=root).json()["status"]
+            == "Rejected"
+        )
+        assert client.post(decision, json=approve, headers=root).status_code == 409
+        remote.assert_not_called()
+        row = client.post(path, json=proposal, headers=headers).json()[0]
+        decision = "/api/admin/requests/" + str(row["id"])
+        remote.side_effect = snapshots.Invalid("Private")
+        assert client.post(decision, json=approve, headers=root).status_code == 422
+        remote.side_effect = None
+        assert (
+            client.post(decision, json=approve, headers=root).json()["status"] == "Approved"
+        )
+        assert client.post(decision, json=approve, headers=root).status_code == 409
+        account = client.get("/api/account", headers=headers).json()
+        assert "example/widget" in account["repositories"]
+        assert [r["status"] for r in account["requests"]] == ["Approved", "Rejected"]
+    with Session() as db:
+        assert db.query(Audit).filter(Audit.action.like("request=%")).count() == 2
+
+
 def check_accounts(client, demo_headers):
     from uuid import uuid4
 
@@ -105,12 +151,13 @@ def check_accounts(client, demo_headers):
                 ).status_code
                 == 422
             )
-            assert (
-                client.post(
-                    policy, headers=root, json={"slug": "sample/test", "enabled": True}
-                ).status_code
-                == 200
-            )
+            with patch.object(snapshots, "github_head"):
+                assert (
+                    client.post(
+                        policy, headers=root, json={"slug": "sample/test", "enabled": True}
+                    ).status_code
+                    == 200
+                )
             assert (
                 "sample/test" in client.get(route, headers=headers).json()["repositories"]
             )
@@ -124,6 +171,7 @@ def check_accounts(client, demo_headers):
                 "sample/test"
                 not in client.get(route, headers=headers).json()["repositories"]
             )
+            check_requests(client, headers, root, second, demo_headers)
             check_scanning(client, headers, demo_headers, second)
             assert (
                 client.post(
@@ -185,7 +233,9 @@ def check_scanning(client, headers, demo_headers, second):
         z.writestr("root/x.py", "import os\nraise RuntimeError()")
         z.writestr("root/.ruff.toml", "invalid")
     with (
-        patch.object(snapshots, "github_head", return_value=("main", "a" * 40)) as remote,
+        patch.object(
+            snapshots, "github_head", return_value=("main", "a" * 40, {"github_id": "9"})
+        ) as remote,
         patch.object(snapshots, "fetch", return_value=archive.getvalue()),
     ):
         for value in ["https://github.com/unlisted/project", "https://localhost/a/b"]:

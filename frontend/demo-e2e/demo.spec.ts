@@ -134,6 +134,10 @@ test("approved workspace, URL validation and sign-out", async ({ page }) => {
     .fill("https://github.com/unapproved/project");
   await page.getByRole("button", { name: "Import repository" }).click();
   await expect(page.getByRole("alert")).toContainText("approved list");
+  await page.getByLabel("GitHub URL").fill("example/review");
+  await page.getByRole("button", { name: "Request approval" }).click();
+  await expect(page.getByText(/example\/review · Pending/)).toBeVisible();
+  await page.getByRole("button", { name: "Add repository" }).click();
   if (process.env.DGX_LIVE_QUALITY === "1") {
     await page
       .getByLabel("GitHub URL")
@@ -143,6 +147,12 @@ test("approved workspace, URL validation and sign-out", async ({ page }) => {
       /[0-9a-f]{40}/,
       { timeout: 20000 },
     );
+    await page.getByLabel("Branch", { exact: true }).fill("main");
+    await page.getByLabel("Commit SHA").fill("bad");
+    await expect(
+      page.getByRole("button", { name: "Start scan" }),
+    ).toBeDisabled();
+    await page.getByLabel("Commit SHA").clear();
     await page.getByLabel("Source profile").selectOption("application");
     await page.getByRole("button", { name: "Start scan" }).click();
     await expect(page.getByText("Scanner coverage")).toBeVisible({
@@ -150,6 +160,7 @@ test("approved workspace, URL validation and sign-out", async ({ page }) => {
     });
     await expect(page.getByText("INCOMPLETE", { exact: true })).toBeVisible();
     await expect(page.getByText(/Profile: application/)).toBeVisible();
+    await expect(page.getByText("Execution history")).toBeVisible();
     await expect(page.getByText("Dependency inventory")).toBeVisible();
     await expect(
       page.getByText("Unsupported", { exact: true }).first(),
@@ -261,6 +272,21 @@ test("access refresh follows admin approval, revocation and suspension", async (
   await expect(row.getByText("Revoke scans")).toBeVisible();
   await check.click();
   await expect(page.getByText(/Open repositories/)).toBeVisible();
+  await page.getByText(/Open repositories/).click();
+  await page.getByRole("button", { name: "Add repository" }).click();
+  await page.getByLabel("GitHub URL").fill("example/disposable");
+  await page.getByRole("button", { name: "Request approval" }).click();
+  await expect(page.getByText(/example\/disposable · Pending/)).toBeVisible();
+  await admin.reload();
+  await admin
+    .locator(".repo")
+    .filter({ hasText: "example/disposable" })
+    .getByText("Reject request")
+    .click();
+  await expect(admin.getByText("example/disposable")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText(/example\/disposable · Rejected/)).toBeVisible();
+  await page.getByRole("link", { name: "My profile" }).click();
   await row.getByText("Revoke scans").click();
   await expect(row.getByText("Scan access revoked")).toBeVisible();
   await check.click();

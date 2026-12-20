@@ -1,3 +1,4 @@
+import type { Proposal } from "./data";
 import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { type SupabaseClient } from "@supabase/supabase-js";
@@ -40,6 +41,7 @@ type Member = {
   email: string;
   verified: boolean;
   repositories: string[];
+  requests?: Proposal[];
 };
 type Client = SupabaseClient;
 let client: Client | undefined;
@@ -702,6 +704,7 @@ function Administration({ actor }: { actor: Member }) {
   const data = useData<{
     users: (Member & { scans: number })[];
     repositories: string[];
+    requests?: (Proposal & { uid: string })[];
     states: Record<string, number>;
   }>("/admin");
   const [error, setError] = useState("");
@@ -800,6 +803,43 @@ function Administration({ actor }: { actor: Member }) {
                 )}
               </>
             )}
+        </div>
+      ))}
+      <h2>Repository requests</h2>
+      <p>
+        Approval enables this repository for all approved developers. Each
+        import still requires public GitHub metadata.
+      </p>
+      {!data.data.requests?.length && <p>No requests pending.</p>}
+      {data.data.requests?.map((r) => (
+        <div key={r.id} className="repo">
+          <div className="grow">
+            <a
+              href={"https://github.com/" + r.slug}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {r.slug}
+            </a>
+            <p>
+              #{r.id} ·{" "}
+              {data.data?.users.find((u) => u.uid === r.uid)?.name ||
+                "Developer"}{" "}
+              · {new Date(r.created).toLocaleString()}
+            </p>
+          </div>
+          <button
+            disabled={busy}
+            onClick={() => post("requests/" + r.id, { approve: true })}
+          >
+            Approve repository
+          </button>
+          <button
+            disabled={busy}
+            onClick={() => post("requests/" + r.id, { approve: false })}
+          >
+            Reject request
+          </button>
         </div>
       ))}
       <h2>Approved repositories</h2>

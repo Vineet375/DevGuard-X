@@ -1,0 +1,144 @@
+import json
+
+import pytest
+from app.schemas import Revision
+from app.services import snapshots
+from test_coverage import bundle
+from test_platform import wait
+
+tip = "b" * 40
+old = "a" * 40
+
+
+def metadata(**changes):
+    return {
+        **dict(
+            private=False,
+            visibility="public",
+            full_name="Sample/Widget",
+            id=101,
+            size=35,
+            default_branch="main",
+            language="Python",
+            description="Widget",
+            updated_at="2026-01-01T00:00:00Z",
+        ),
+        **changes,
+    }
+
+
+def remote(monkeypatch, *, ancestor=old, **changes):
+    calls = []
+
+    def fetch(url, *args):
+        calls.append(url)
+        if url.startswith("https://codeload.github.com/"):
+            return bundle(
+                {
+                    "src/a.py": "pass",
+                    "README.md": "read",
+                    "requirements.txt": "name==1.0\nother>=2",
+                }
+            )
+        if "/branches/" in url:
+            value = dict(
+                name=url.split("/branches/")[1].replace("%2F", "/"), commit=dict(sha=tip)
+            )
+        elif "/compare/" in url:
+            value = dict(status="ahead", merge_base_commit=dict(sha=ancestor))
+        else:
+            value = metadata(**changes)
+        return json.dumps(value).encode()
+
+    monkeypatch.setattr(snapshots, "fetch", fetch)
+    return calls
+
+
+@pytest.mark.parametrize(
+    "url", ["sample/widget", "https://github.com/sample/widget.git/", "sample/widget/"]
+)
+def test_canonical(url):
+    assert snapshots.parse_url(url) == "sample/widget"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "org/repo.git.git",
+        "org/.git",
+        "x/y/z",
+        "x/%2f",
+        "user@host/name",
+        "a/..",
+        "x/y?branch=z",
+    ],
+)
+def test_bad_slug(value):
+    with pytest.raises(snapshots.Invalid):
+        snapshots.parse_url(value)
+
+
+@pytest.mark.parametrize(
+    "ref", ["../main", "a/.git", "a.lock", "x%2fy", "a//b", "a?b", "a..b", "a/"]
+)
+def test_unsafe_branch(monkeypatch, ref):
+    calls = remote(monkeypatch)
+    with pytest.raises(snapshots.Invalid):
+        snapshots.github_head("sample/widget", Revision(branch=ref))
+    assert not calls
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"private": True},
+        {"size": 50001},
+        {"visibility": "internal"},
+        {"full_name": "other/widget"},
+    ],
+)
+def test_metadata_rejected(monkeypatch, changes):
+    calls = remote(monkeypatch, **changes)
+    with pytest.raises(snapshots.Invalid):
+        snapshots.github_head("sample/widget")
+    assert len(calls) == 1
+
+
+def test_revision_history(client, monkeypatch):
+    calls = remote(monkeypatch)
+    repo = client.post("/api/repositories", json={"url": "sample/widget"}).json()
+    assert repo["url"] == "https://github.com/sample/widget"
+    assert repo["info"]["details"]["tip"] == tip
+    path = f"/api/repositories/{repo['id']}/scans"
+    body = dict(branch="release/v1", commit=old)
+    assert client.post(path, json={"commit": "bad"}).status_code == 422
+    result = client.post(path, json=body).json()
+    run = wait(client, result["id"])
+    assert run["branch"] == "release/v1" and run["sha"] == old
+    assert calls[-3].endswith("/branches/release%2Fv1")
+    assert calls[-2].endswith(f"/compare/{old}...{tip}?per_page=1")
+    assert calls[-1].endswith("/zip/" + old)
+    trace = run["trace"]
+    assert trace["github_id"] == "101" and "Application worker" in trace["environment"]
+    assert trace["discovery"]["files"] == 3 and trace["discovery"]["non_python"] == 2
+    assert [e["state"] for e in trace["events"]] == [
+        "Queued",
+        "Preparing",
+        "Downloading",
+        "Analyzing",
+        "Assessing",
+        "Partially completed",
+    ]
+    inventory = run["selection"]["inventory"]
+    assert inventory["declarations"] == 2 and inventory["unresolved"] == 1
+    assert run["release"]["scores"]["Overall"] is None
+    assert client.post(path + "?repeat=1", json=body).status_code == 422
+    second = wait(client, client.post(path).json()["id"])
+    assert second["sha"] == tip
+    comparison = client.get(f"/api/scans/{second['id']}/comparison").json()
+    assert not comparison["compatible"] and not comparison["tools"]
+    assert client.get("/api/scans/1").json()["sha"] == old
+    remote(monkeypatch, ancestor=tip)
+    assert client.post(path, json=body).status_code == 422
+    remote(monkeypatch, id=888)
+    assert client.post(path).status_code == 409

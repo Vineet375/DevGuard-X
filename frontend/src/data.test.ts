@@ -1,5 +1,12 @@
 import { expect, test } from "vitest";
-import { type Finding, filter, total, active, type Scan } from "./data";
+import {
+  priority,
+  type Finding,
+  filter,
+  total,
+  active,
+  type Scan,
+} from "./data";
 test("combines case insensitive search with exact filters", () => {
   const rows = [
     {
@@ -30,11 +37,33 @@ test("only active jobs poll", () => {
     "Queued",
     "Preparing",
     "Running",
+    "Analyzing",
+    "Downloading",
+    "Assessing",
+    "Interrupted",
     "Partially completed",
     "Failed",
     "Completed",
   ])
     expect(active({ status } as Scan)).toBe(
-      ["Pending", "Queued", "Preparing", "Running"].includes(status),
+      [
+        "Pending",
+        "Queued",
+        "Preparing",
+        "Running",
+        "Analyzing",
+        "Downloading",
+        "Assessing",
+      ].includes(status),
     );
+});
+test("prioritizes release blockers even when advisory severity is unknown", () => {
+  const items = [
+    { scanner: "Ruff", severity: "Medium" },
+    { scanner: "PyPI", severity: "Unknown" },
+    { scanner: "Bandit", severity: "Critical" },
+  ] as Finding[];
+  expect(
+    items.sort((a, b) => priority(a) - priority(b)).map((f) => f.scanner),
+  ).toEqual(["Bandit", "PyPI", "Ruff"]);
 });

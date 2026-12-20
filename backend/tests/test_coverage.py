@@ -87,7 +87,9 @@ def test_incomplete_blocker():
 
 
 def test_scope_changes(client, monkeypatch):
-    monkeypatch.setattr(snapshots, "github_head", lambda slug: ("main", "d" * 40))
+    monkeypatch.setattr(
+        snapshots, "github_head", lambda slug: ("main", "d" * 40, {"github_id": "9"})
+    )
     repo = client.post("/api/repositories", json={"url": "https://github.com/a/b"}).json()
 
     def scan(path, text):

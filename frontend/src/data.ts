@@ -7,12 +7,32 @@ export interface Release {
   checks: { category: string; status: string; reason: string }[];
 }
 export type Profile = "full" | "application" | "tests" | "fixtures";
+export type Revision = { branch?: string; commit?: string };
+export interface Proposal {
+  id: number;
+  slug: string;
+  status: string;
+  created: string;
+  decided: string | null;
+}
 export interface Scan {
+  trace?: {
+    github_id: string | null;
+    environment: string;
+    events: { state: string; at: string }[];
+    discovery: {
+      files: number;
+      non_python: number;
+      extensions: Record<string, number>;
+    } | null;
+  } | null;
   selection?: {
     profile: Profile;
     config: string;
     excluded: number | null;
     inventory: {
+      declarations?: number;
+      unresolved?: number;
       manifests: number;
       pins: number;
       reasons: Record<string, number>;
@@ -48,6 +68,18 @@ export interface Scan {
   }[];
 }
 export interface Repo {
+  info?: {
+    details: {
+      description: string;
+      default_branch: string;
+      tip: string;
+      github_id: string;
+      updated: string;
+      visibility: string;
+      language: string | null;
+      refreshed: string;
+    };
+  } | null;
   id: number;
   slug: string;
   sha: string;
@@ -161,7 +193,15 @@ export async function api<T>(
   return data;
 }
 export const active = (s: Scan) =>
-  ["Pending", "Queued", "Preparing", "Running"].includes(s.status);
+  [
+    "Pending",
+    "Queued",
+    "Preparing",
+    "Running",
+    "Analyzing",
+    "Downloading",
+    "Assessing",
+  ].includes(s.status);
 export const date = (s: string) =>
   new Date(s).toLocaleString("en-GB", {
     day: "numeric",
@@ -179,6 +219,15 @@ export const severity = [
   "Informational",
   "Unknown",
 ];
+export function blocking(f: Finding) {
+  return (
+    ["pip-audit", "PyPI"].includes(f.scanner) ||
+    (f.scanner === "Bandit" && ["High", "Critical"].includes(f.severity))
+  );
+}
+export function priority(f: Finding) {
+  return (blocking(f) ? 0 : severity.length) + severity.indexOf(f.severity);
+}
 export function filter(
   rows: Finding[],
   q: string,

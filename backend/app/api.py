@@ -9,11 +9,20 @@ from sqlalchemy.orm import selectinload
 
 from . import access, accounts, core, demo, identity
 from . import schemas as s
-from .models import Finding, Repository, Scan, Selection, Session
+from .models import (
+    Finding,
+    Repository,
+    RepositoryInfo,
+    RunTrace,
+    Scan,
+    Selection,
+    Session,
+    now,
+)
 from .services import jobs
 from .services import snapshots as source
 from .services.explain import explain
-from .services.policy import PENALTIES, WEIGHTS
+from .services.policy import PENALTIES, WEIGHTS, complete
 from .services.profiles import CONFIG, Profile
 
 router = APIRouter(prefix="/api")
@@ -98,6 +107,16 @@ def policy(body: accounts.Rule, db: DB):
     return accounts.policy(db, body)
 
 
+@router.post("/repository-requests", status_code=201)
+def propose(body: accounts.Proposal, db: DB):
+    return accounts.propose(db, body)
+
+
+@router.post("/admin/requests/{id}")
+def review(id: int, body: accounts.Decision, db: DB):
+    return accounts.decide(db, id, body)
+
+
 @router.post("/repositories", status_code=201)
 def create(body: s.Import, db: DB) -> s.Repo:
     # Keep demo expiry and capacity checks atomic with respect to starting a scan.
@@ -132,7 +151,7 @@ def import_repository(body: s.Import, db: Session) -> s.Repo:
             branch, sha = "fixture", source.digest(source.fixture(body.demo))
         else:
             db.rollback()
-            branch, sha = source.github_head(slug)
+            branch, sha, details = source.github_head(slug)
     except source.Invalid as exc:
         raise HTTPException(422, str(exc)) from None
     except HTTPException:
@@ -150,7 +169,8 @@ def import_repository(body: s.Import, db: Session) -> s.Repo:
         slug=slug,
         name=name,
         owner=owner,
-        url=body.url,
+        url=None if body.demo else "https://github.com/" + slug,
+        info=None if body.demo else RepositoryInfo(details=details),
         demo=body.demo,
         branch=branch,
         sha=sha,
@@ -195,10 +215,16 @@ def delete(id: int, db: DB):
 
 @router.post("/repositories/{id}/scans", status_code=202)
 def start(
-    id: int, db: DB, repeat: int | None = None, profile: Profile | None = None
+    id: int,
+    db: DB,
+    revision: s.Revision | None = None,
+    repeat: int | None = None,
+    profile: Profile | None = None,
 ) -> s.Summary:
     repo = get(db, Repository, id)
     check_idle(db, id)
+    if revision and (repeat is not None or repo.demo):
+        raise HTTPException(422, "Fixtures and repeats have a fixed revision.")
     if (repeat is not None and profile is not None) or (
         repo.demo and profile not in {None, "full"}
     ):
@@ -214,9 +240,13 @@ def start(
         slug = repo.slug
         db.rollback()
         try:
-            head = source.github_head(slug)
+            head = (
+                source.github_head(slug, revision) if revision else source.github_head(slug)
+            )
         except source.MetadataLimit as exc:
             raise HTTPException(503, str(exc)) from None
+        except source.Invalid as exc:
+            raise HTTPException(422, str(exc)) from None
         except Exception:
             raise HTTPException(
                 502, "Could not refresh HEAD. Try repeating an existing scan."
@@ -228,10 +258,12 @@ def start(
         check_idle(db, id)
         if core.DEMO:
             demo.budget_scan(db, repo)
+        github_id = None
         if repeat is not None:
             old = get(db, Scan, repeat)
             if old.repo_id != id:
                 raise HTTPException(422, "Scan belongs to a different repository.")
+            github_id = old.trace.github_id if old.trace else None
             branch, sha = old.branch, old.sha
             profile = old.selection.profile if old.selection else "full"
         elif repo.demo:
@@ -239,12 +271,25 @@ def start(
         else:
             if not head or repo.slug != slug:
                 raise HTTPException(409, "Repository changed. Refresh and retry.")
-            branch, sha = head
+            branch, sha, details = head
+            github_id = details["github_id"]
+            if repo.info and repo.info.details["github_id"] != github_id:
+                raise HTTPException(409, "GitHub repository identity changed.")
+            if not repo.info:
+                repo.info = RepositoryInfo()
+            repo.info.details = details
             repo.branch, repo.sha = branch, sha
         if not jobs.slots.acquire(False):
             raise HTTPException(429, "Scan queue full. Retry later.")
         try:
+            queued = now()
             scan = Scan(
+                started=queued,
+                trace=RunTrace(
+                    github_id=github_id,
+                    environment=jobs.environment(),
+                    events=[dict(state="Queued", at=queued)],
+                ),
                 repo_id=id,
                 slug=repo.slug,
                 branch=branch,
@@ -350,13 +395,26 @@ def compare(id: int, db: DB):
 
     def covered(scan):
         return {
-            (x.scanner, x.version, x.coverage.scope)
-            for x in scan.executions
-            if x.status == "Completed" and x.coverage and x.coverage.state == "Complete"
+            (x.scanner, x.version, x.coverage.scope) for x in scan.executions if complete(x)
         }
 
     compatible = bool(
-        current.selection
+        current.branch == previous.branch
+        and current.slug == previous.slug
+        and (
+            (
+                current.branch == "fixture"
+                and len(current.sha) == 64
+                and len(previous.sha) == 64
+            )
+            or (
+                current.trace
+                and previous.trace
+                and current.trace.github_id
+                and current.trace.github_id == previous.trace.github_id
+            )
+        )
+        and current.selection
         and previous.selection
         and current.selection.profile == previous.selection.profile
         and current.selection.config == previous.selection.config
@@ -387,6 +445,8 @@ def compare(id: int, db: DB):
     return dict(
         previous=previous.id,
         compatible=compatible,
+        previous_branch=previous.branch,
+        current_branch=current.branch,
         previous_sha=previous.sha,
         current_sha=current.sha,
         resolved=len(old - new),

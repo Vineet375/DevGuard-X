@@ -19,3 +19,5 @@ Seeded demo returned two Bandit, one Ruff and five distinct pip-audit findings. 
 - First focused pytest run failed two tests. Corrected ZIP original-name handling and fixture construction, and moved tool version lookup inside adapter failure handling. Focused rerun passed 21 tests before adding further coverage.
 - Initial improved example used a different pin with two advisories. Changed it to a newer version of the seeded package. Browser review then revealed 10 raw advisory rows for five IDs. Replaced duplicate penalties with one per ID, merged aliases and fixes and added a regression test. Superseded score 62 is excluded from the final evidence.
 - First Vite build warned about a large chunk. Separated chart code. First sandbox browser teardown retained the test ports. Stopped only the identified test servers and reran outside the sandbox. Final browser test exited cleanly.
+
+[DGX-20261220-05](../sessions/DGX-20261220-05.md) · 107 Python, 16 frontend, 1 local and 6 restricted Playwright checks passed. Includes live GitHub reads through the local restricted application and disposable role tests.

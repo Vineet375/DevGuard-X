@@ -975,3 +975,54 @@ dialog hr {
     padding: 0 9px;
   }
 }
+.revision {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 16px;
+  margin: 16px 0 8px;
+}
+.revision input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.snapshot,
+.repo,
+.prose,
+.management {
+  overflow-wrap: anywhere;
+}
+.timeline {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.timeline li {
+  border-left: 2px solid var(--blue);
+  padding-left: 10px;
+  display: grid;
+  gap: 4px;
+}
+.timeline time {
+  font-size: 12px;
+  color: var(--muted);
+}
+.advice {
+  width: min(310px, 65vw);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.advice summary {
+  color: var(--blue);
+  cursor: pointer;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.advice p {
+  margin-top: 8px;
+  line-height: 1.55;
+}
+.summary {
+  padding: 0 20px 14px;
+}

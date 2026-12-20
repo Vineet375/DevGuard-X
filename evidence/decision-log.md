@@ -11,3 +11,5 @@ DGX-20261217-02. Chose an opt-in expiring owner capability over managed account 
 DGX-20261217-03. Use bounded PyPI metadata for matching first-party lock pins. Third-party imports remain inventory and Ruff only. Profiles are persisted before execution. A different or unrecorded scope makes resolution unknown. See [architecture](../docs/architecture.md#profiles-and-dependency-coverage).
 
 DGX-20261218-04. Use Supabase Auth and session checks, an explicit UUID administrator, no implicit legacy transfer, an offline self-check and a gated deploy hook fallback. [Session](sessions/DGX-20261218-04.md).
+
+DGX-20261220-05 · Keep imported source in the existing bounded worker. Public workflow inputs or artifacts could disclose workspace results. Strengthen CI archive binding separately. Require branch ancestry for older revisions, measured category coverage and matching branch identities for comparison. See [execution boundaries](../docs/scanner-execution.md).

@@ -14,24 +14,39 @@ PENALTIES = {
 WEIGHTS = {"Security": 0.45, "Code Quality": 0.25, "Dependencies": 0.30}
 
 
+def complete(execution):
+    coverage = execution.coverage
+    return bool(
+        execution.status == "Completed"
+        and coverage
+        and coverage.state == "Complete"
+        and coverage.eligible
+        and coverage.eligible > 0
+        and coverage.analysed == coverage.eligible
+        and coverage.skipped == 0
+    )
+
+
 def assess(executions, findings):
     findings = list({f.fingerprint or i: f for i, f in enumerate(findings)}.values())
     scores = {}
     checks = []
     for tool, category in TOOLS.items():
         rows = [f for f in findings if policy_tool(f.scanner) == tool]
-        ok = any(
-            policy_tool(x.scanner) == tool
-            and x.status == "Completed"
-            and (x.coverage is None or x.coverage.state == "Complete")
-            for x in executions
-        )
+        ok = any(policy_tool(x.scanner) == tool and complete(x) for x in executions)
         score = max(0, 100 - sum(PENALTIES[f.severity] for f in rows)) if ok else None
         scores[category] = score
         state = "PASSED"
         if not ok:
-            state, reason = (
-                "INCOMPLETE",
+            state = "INCOMPLETE"
+            reason = next(
+                (
+                    x.detail
+                    for x in executions
+                    if policy_tool(x.scanner) == tool
+                    and x.detail
+                    and x.status != "Completed"
+                ),
                 "Coverage unavailable. Review scanner details.",
             )
         elif tool == "Bandit" and any(f.severity in {"Critical", "High"} for f in rows):

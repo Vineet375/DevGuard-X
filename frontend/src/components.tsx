@@ -18,6 +18,9 @@ import {
   date,
   filter,
   severity,
+  blocking,
+  priority,
+  api,
   total,
   useData,
 } from "./data";
@@ -233,13 +236,9 @@ export function Findings({
   const [q, set] = useState(""),
     [filters, change] = useState<Record<string, string>>({});
   if (!state.data) return <Load state={state} />;
-  const all = state.data.filter(
-    (f) =>
-      !blockers ||
-      f.scanner === "pip-audit" ||
-      f.scanner === "PyPI" ||
-      (f.scanner === "Bandit" && ["High", "Critical"].includes(f.severity)),
-  );
+  const all = state.data
+    .filter((f) => !blockers || blocking(f))
+    .sort((a, b) => priority(a) - priority(b));
   const rows = filter(all, q, filters);
   return (
     <section className="panel">
@@ -247,6 +246,21 @@ export function Findings({
         <ScanLine />
         {blockers ? "Release blockers" : "Findings"} ({rows.length})
       </h2>
+      {all.length > 0 && (
+        <div className="prose summary">
+          <p>
+            {[...new Set(all.map((f) => f.category))]
+              .map(
+                (c) => c + " · " + all.filter((f) => f.category === c).length,
+              )
+              .join("  /  ")}
+          </p>
+          <p>
+            Recommended order · Review release blockers first, then address
+            remaining findings by severity. Expand a finding for local guidance.
+          </p>
+        </div>
+      )}
       {!blockers && (
         <div className="filters">
           <SearchBox placeholder="Search findings" value={q} set={set} />
@@ -284,6 +298,7 @@ export function Findings({
                     <Link className="truncateLink" to={"/findings/" + f.id}>
                       {f.rule} · {f.title}
                     </Link>
+                    <Recommendation finding={f} />
                   </td>
                   <td>{f.scanner}</td>
                   <td>
@@ -305,5 +320,31 @@ export function Findings({
         <Empty text="No matching findings in the available results" />
       )}
     </section>
+  );
+}
+
+function Recommendation({ finding: f }: { finding: Finding }) {
+  const [tip, set] = useState("");
+  return (
+    <details
+      className="advice"
+      onToggle={(e) => {
+        if (e.currentTarget.open && !tip) {
+          set("Loading guidance…");
+          api<{ remediation: string }>(
+            "/findings/" + f.id + "/explanation",
+            "POST",
+          )
+            .then((v) => set(v.remediation))
+            .catch(() =>
+              set("Guidance unavailable. Open the finding to retry."),
+            );
+        }
+      }}
+    >
+      <summary>{blocking(f) ? "Release blocker · " : ""}Review steps</summary>
+      <p>{f.description}</p>
+      <p>{tip}</p>
+    </details>
   );
 }

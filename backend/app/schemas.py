@@ -50,6 +50,25 @@ class Selection(BaseModel):
     inventory: dict | None
 
 
+class Revision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    branch: str | None = Field(None, min_length=1, max_length=250)
+    commit: str | None = Field(None, pattern=r"^[a-f0-9]{40}$")
+
+
+class Trace(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    github_id: str | None
+    environment: str
+    events: list[dict[str, str]]
+    discovery: dict | None
+
+
+class Info(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    details: dict
+
+
 class Summary(Record):
     selection: Selection | None
     repo_id: int
@@ -65,10 +84,12 @@ class Summary(Record):
 
 
 class Result(Summary):
+    trace: Trace | None
     executions: list[Execution]
 
 
 class Repo(Record):
+    info: Info | None
     slug: str
     owner: str
     name: str

@@ -1,14 +1,19 @@
 import hashlib
 import io
+import json
 import re
 import stat
 import time
 import zipfile
+from collections import Counter
+from pathlib import PurePosixPath
+from urllib.parse import quote
 
 import httpx
 
 from .. import access
 from ..core import DEMO, ROOT
+from ..models import now
 from .manifests import Inventory
 from .profiles import selected
 
@@ -23,10 +28,10 @@ class MetadataLimit(Invalid):
 
 def parse_url(url):
     match = re.fullmatch(
-        r"https://github\.com/([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)/([A-Za-z0-9_.-]{1,100}?)(?:\.git)?/?",
+        r"(?:https://github\.com/)?([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)/([A-Za-z0-9_][A-Za-z0-9_.-]{0,99}?)(?:\.git)?/?",
         url,
     )
-    if not match or match[2] in {".", "..", ".git"} or "--" in match[1]:
+    if not match or match[2].lower().endswith(".git") or "--" in match[1]:
         raise Invalid(
             "Use https://github.com/owner/repository without credentials, query or fragment."
         )
@@ -66,29 +71,70 @@ def fetch(url, limit=512000):
     return bytes(data)
 
 
-def github_head(slug):
-    import json
-
-    if parse_url("https://github.com/" + slug) != slug:
-        raise Invalid("Invalid repository.")
-    base = "https://api.github.com/repos/" + slug
-    meta = json.loads(fetch(base))
-    if meta["private"] or meta["full_name"].lower() != slug.lower() or meta["size"] > 50000:
-        raise Invalid("Expected a public repository under 50,000 KiB.")
-    branch = meta["default_branch"]
+def validate_branch(branch):
     if (
         not isinstance(branch, str)
-        or not 1 <= len(branch) <= 250
-        or branch in (".", "..")
-        or not branch.isprintable()
+        or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./-]{0,249}", branch)
+        or ".." in branch
+        or branch.endswith(".")
+        or any(
+            not part or part.startswith(".") or part.endswith(".lock")
+            for part in branch.split("/")
+        )
     ):
-        raise Invalid("Unsupported default branch.")
-    from urllib.parse import quote
+        raise Invalid(
+            "Unsupported branch. Use letters, digits, underscores, dots, hyphens or slashes."
+        )
+    return branch
 
-    sha = json.loads(fetch(base + "/commits/" + quote(branch, safe="")))["sha"]
-    if not re.fullmatch("[0-9a-f]{40}", sha):
-        raise Invalid("Invalid commit metadata.")
-    return branch, sha
+
+def github_head(slug, revision=None):
+    if parse_url("https://github.com/" + slug) != slug:
+        raise Invalid("Invalid repository.")
+    requested = revision and revision.branch
+    commit = revision and revision.commit
+    if requested is not None:
+        validate_branch(requested)
+    base = "https://api.github.com/repos/" + slug
+    meta = json.loads(fetch(base))
+    if (
+        meta["private"] is not False
+        or meta["visibility"] != "public"
+        or meta["full_name"].lower() != slug.lower()
+        or type(meta["id"]) is not int
+        or meta["id"] < 1
+        or not 0 <= meta["size"] <= 50000
+    ):
+        raise Invalid("Expected a public repository up to 50,000 KiB.")
+    default = validate_branch(meta["default_branch"])
+    branch = requested or default
+    result = json.loads(fetch(base + "/branches/" + quote(branch, safe="")))
+    tip = result["commit"]["sha"]
+    if result["name"] != branch or not re.fullmatch("[0-9a-f]{40}", tip):
+        raise Invalid("Invalid branch metadata.")
+    if commit and commit != tip:
+        if not re.fullmatch("[0-9a-f]{40}", commit):
+            raise Invalid("Invalid commit.")
+        comparison = json.loads(fetch(f"{base}/compare/{commit}...{tip}?per_page=1"))
+        if (
+            comparison["status"] != "ahead"
+            or comparison["merge_base_commit"]["sha"] != commit
+        ):
+            raise Invalid("Choose a commit on the selected branch.")
+    return (
+        branch,
+        commit or tip,
+        dict(
+            github_id=str(meta["id"]),
+            description=(meta["description"] or "")[:350],
+            language=meta["language"],
+            default_branch=default,
+            updated=meta["updated_at"],
+            visibility="public",
+            tip=tip,
+            refreshed=now(),
+        ),
+    )
 
 
 def fixture(name):
@@ -113,6 +159,7 @@ class Sources(dict):
         super().__init__()
         self.inventory = Inventory()
         self.excluded = 0
+        self.other = Counter()
 
     @property
     def manifests(self):
@@ -165,6 +212,8 @@ def extract(payload, profile="full"):
             if selected(path, profile):
                 files.inventory.add(path, z, f)
             if not f.filename.endswith(".py"):
+                ext = PurePosixPath(path).suffix.lower()
+                files.other[ext if re.fullmatch(r"\.[a-z0-9]{1,12}", ext) else "other"] += 1
                 continue
             path = "/".join(parts[1:])
             if (
@@ -213,6 +262,9 @@ def snapshot(repo, sha, folder, profile="full"):
     mapping = Sources()
     if isinstance(files, Sources):
         mapping.inventory = files.inventory
+        mapping.other = files.other
+    else:
+        mapping.other[".txt"] = 1
     for i, (path, data) in enumerate(files.items()):
         if path.endswith(".py"):
             if not selected(path, profile):

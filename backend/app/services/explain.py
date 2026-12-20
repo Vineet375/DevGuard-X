@@ -6,6 +6,10 @@ from .. import core
 def explain(row, generate):
     tips = {
         "F401": "Remove the unused import if it has no required side effects. Check that the module still loads in your trusted environment.",
+        "F821": "Check the spelling and scope of the undefined name. Add the intended import or define the value before use, then test the affected path.",
+        "F841": "Remove the unused assignment or use the value. Preserve any required side effects of the expression.",
+        "E722": "Catch the expected exception types explicitly and test both the normal and error paths.",
+        "invalid-syntax": "Correct the first parser error and rerun the same profile. Later diagnostics may depend on this fix.",
         "B101": "Use explicit validation for required checks. Verify invalid input is rejected even with optimizations.",
         "B324": "Review the digest purpose and choose a supported algorithm. Check compatibility with existing stored values.",
     }

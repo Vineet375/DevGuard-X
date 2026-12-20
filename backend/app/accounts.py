@@ -4,9 +4,19 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from sqlalchemy import func, select
 
-from . import access
+from . import access, demo
 from .identity import administrator, member
-from .models import Account, Audit, Policy, Repository, Restriction, Scan
+from .models import (
+    Account,
+    Audit,
+    Policy,
+    Repository,
+    RepositoryRequest,
+    Restriction,
+    Scan,
+    now,
+)
+from .services import snapshots
 from .services.jobs import lock
 
 
@@ -50,6 +60,7 @@ def workspace(db):
         **view(user),
         email=db.info["email"],
         verified=True,
+        requests=requests_for(db) if user.approved else [],
         repositories=access.names(db) if user.approved else [],
     )
 
@@ -81,6 +92,7 @@ def overview(db):
         ],
         repositories=access.names(db),
         states=states,
+        requests=requests_for(db, review=True),
     )
 
 
@@ -134,28 +146,147 @@ def bootstrap(user):
     return user.uid == os.getenv("DEVGUARD_ADMIN_UUID")
 
 
+def verify_public(db, actor, slug):
+    if not demo.allowance(actor.uid, "review", 5):
+        raise HTTPException(429, "Review limit reached. Retry in a minute.")
+    db.rollback()
+    try:
+        snapshots.github_head(slug)
+    except snapshots.Invalid as exc:
+        raise HTTPException(422, str(exc)) from None
+    except Exception:
+        raise HTTPException(502, "GitHub verification unavailable.") from None
+
+
 def policy(db, body):
+    actor = member(db, admin=True)
+    slug = body.slug
+    if (
+        not slug
+        or slug.strip() != slug
+        or "," in slug
+        or slug not in access.configured(slug)
+    ):
+        raise HTTPException(422, "Enter a canonical owner/repository name.")
+    if body.enabled:
+        verify_public(db, actor, slug)
     with lock:
         db.expire_all()
         actor = member(db, admin=True)
-        slug = body.slug
-        if (
-            not slug
-            or slug.strip() != slug
-            or "," in slug
-            or slug not in access.configured(slug)
-        ):
-            raise HTTPException(422, "Enter a canonical owner/repository name.")
-        current = access.approved(slug, db)
-        if body.enabled and not current and len(access.names(db)) >= 12:
-            raise HTTPException(409, "Repository policy is at capacity.")
-        row = db.scalar(select(Policy).where(func.lower(Policy.slug) == slug.lower()))
-        if not row:
-            if not current and not body.enabled:
-                raise HTTPException(404, "Unknown repository.")
-            row = Policy(slug=current or slug)
-            db.add(row)
-        row.enabled = body.enabled
-        db.add(Audit(actor=actor.uid, target=row.slug, action=f"enabled={body.enabled}"))
+        apply_rule(db, actor, slug, body.enabled)
         db.commit()
         return dict(repositories=access.names(db))
+
+
+def apply_rule(db, actor, slug, enabled):
+    current = access.approved(slug, db)
+    if enabled and not current and len(access.names(db)) >= 12:
+        raise HTTPException(409, "Repository policy is at capacity.")
+    row = db.scalar(select(Policy).where(func.lower(Policy.slug) == slug.lower()))
+    if not row:
+        if not current and not enabled:
+            raise HTTPException(404, "Unknown repository.")
+        row = Policy(slug=current or slug)
+        db.add(row)
+    row.enabled = enabled
+    db.add(Audit(actor=actor.uid, target=row.slug, action=f"enabled={enabled}"))
+
+    if enabled:
+        for pending in db.scalars(
+            select(RepositoryRequest).where(
+                func.lower(RepositoryRequest.slug) == slug.lower(),
+                RepositoryRequest.status == "Pending",
+            )
+        ):
+            finish(db, actor, pending, "Approved")
+
+
+class Proposal(Change):
+    url: str = Field(max_length=200)
+
+
+class Decision(Change):
+    approve: StrictBool
+
+
+def requests_for(db, review=False):
+    query = select(RepositoryRequest)
+    if review:
+        query = query.where(RepositoryRequest.status == "Pending")
+    else:
+        query = query.where(RepositoryRequest.uid == db.info["uid"])
+    return [
+        dict(
+            id=r.id,
+            slug=r.slug,
+            status=r.status,
+            created=r.created,
+            decided=r.decided,
+            **({"uid": r.uid} if review else {}),
+        )
+        for r in db.scalars(query.order_by(RepositoryRequest.id.desc()))
+    ]
+
+
+def propose(db, body):
+    with lock:
+        db.expire_all()
+        user = member(db, scan=True)
+        try:
+            slug = snapshots.parse_url(body.url)
+        except snapshots.Invalid as exc:
+            raise HTTPException(422, str(exc)) from None
+        if access.approved(slug, db):
+            raise HTTPException(409, "Already approved. Import the repository instead.")
+        history = requests_for(db)
+        pending = [r for r in history if r["status"] == "Pending"]
+        if any(r["slug"].lower() == slug.lower() for r in pending):
+            raise HTTPException(409, "Request already pending.")
+        if (
+            len(pending) >= 3
+            or len(history) >= 50
+            or not demo.allowance(user.uid, "request", 3)
+        ):
+            raise HTTPException(
+                429,
+                "Request limit reached. Up to three pending, three per minute and fifty total.",
+            )
+        db.add(RepositoryRequest(slug=slug, uid=user.uid))
+        db.commit()
+        return requests_for(db)
+
+
+def finish(db, actor, row, status):
+    row.status = status
+    row.decided = now()
+    db.add(
+        Audit(
+            actor=actor.uid, target=row.slug, action=f"request={row.id},decision={status}"
+        )
+    )
+
+
+def pending_request(db, id):
+    row = db.get(RepositoryRequest, id)
+    if not row or row.status != "Pending":
+        raise HTTPException(409, "Request unavailable or already reviewed.")
+    return row
+
+
+def decide(db, id, body):
+    actor = member(db, admin=True)
+    slug = pending_request(db, id).slug
+    if body.approve:
+        verify_public(db, actor, slug)
+    with lock:
+        db.expire_all()
+        actor = member(db, admin=True)
+        row = pending_request(db, id)
+        if row.slug != slug:
+            raise HTTPException(409, "Request changed.")
+        if body.approve:
+            apply_rule(db, actor, slug, True)
+        else:
+            finish(db, actor, row, "Rejected")
+        db.commit()
+        return dict(status=row.status)

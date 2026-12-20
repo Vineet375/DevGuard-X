@@ -35,3 +35,5 @@
 - [DGX-20261219-04B](sessions/DGX-20261219-04B.md) spans all eight stages from the failed owner workflow to the verified administrator import and CI gate. Includes the [corrective prompt](prompts/DGX-20261219-04B.md), [approvals](prompts/DGX-20261219-04B-steering.md), [responses](responses/DGX-20261219-04B.md) and [measurements](metrics/DGX-20261219-04B.md).
 
 - [DGX-20261220-04B](sessions/DGX-20261220-04B.md) resumes production testing and delivery. The [acceptance record](deployment/DGX-20261220-04B/README.md) separates live account evidence, public browser checks and simulated identity tests.
+
+- [DGX-20261220-05](sessions/DGX-20261220-05.md) covers repository requests, revision selection, scan history and release evidence across all eight stages. [Prompt](prompts/DGX-20261220-05.md), [permission](prompts/DGX-20261220-05-steering.md), [response extracts](responses/DGX-20261220-05.md), [measurements](metrics/DGX-20261220-05.md).

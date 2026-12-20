@@ -58,6 +58,9 @@ class Repository(Base):
     branch = Column(String)
     sha = Column(String)
     created = Column(String, default=now)
+    info = relationship(
+        "RepositoryInfo", uselist=False, passive_deletes="all", lazy="joined"
+    )
     scans = relationship("Scan", passive_deletes="all", order_by="Scan.id.desc()")
 
 
@@ -73,6 +76,7 @@ class Scan(Base):
     finished = Column(String)
     error = Column(String)
     files = Column(Integer, default=0)
+    trace = relationship("RunTrace", uselist=False, passive_deletes="all", lazy="joined")
     selection = relationship(
         "Selection", uselist=False, passive_deletes="all", lazy="joined"
     )
@@ -185,3 +189,28 @@ class Audit(Base):
     target = Column(String(140), nullable=False)
     action = Column(String, nullable=False)
     created = Column(String, nullable=False, default=now)
+
+
+class RepositoryInfo(Base):
+    __tablename__ = "repository_info"
+    repo_id = Column(ForeignKey("repositories.id", ondelete="CASCADE"), primary_key=True)
+    details = Column(JSON, nullable=False)
+
+
+class RunTrace(Base):
+    __tablename__ = "run_trace"
+    scan_id = Column(ForeignKey("scans.id", ondelete="CASCADE"), primary_key=True)
+    github_id = Column(String)
+    environment = Column(String, nullable=False)
+    events = Column(JSON, nullable=False)
+    discovery = Column(JSON)
+
+
+class RepositoryRequest(Base):
+    __tablename__ = "repository_requests"
+    id = Column(Integer, primary_key=True)
+    uid = Column(ForeignKey("accounts.uid"), index=True, nullable=False)
+    slug = Column(String(140), nullable=False)
+    status = Column(String(12), default="Pending", nullable=False)
+    created = Column(String, default=now, nullable=False)
+    decided = Column(String)

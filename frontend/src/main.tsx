@@ -31,6 +31,7 @@ import { Load } from "./components";
 import {
   api,
   type Health,
+  type Revision,
   type Profile,
   type Repo,
   type Scan,
@@ -118,17 +119,31 @@ function App() {
       wait(false);
     }
   }
-  async function scan(id: number, repeat?: number, profile?: Profile) {
+  async function scan(
+    id: number,
+    repeat?: number,
+    profile?: Profile,
+    revision?: Revision,
+  ) {
     const query = repeat
       ? "?repeat=" + repeat
       : profile
         ? "?profile=" + profile
         : "";
-    const s = await api<Scan>("/repositories/" + id + "/scans" + query, "POST");
+    const s = await api<Scan>(
+      "/repositories/" + id + "/scans" + query,
+      "POST",
+      revision,
+    );
     go("/scans/" + s.id);
   }
-  function start(id: number, repeat?: number, profile?: Profile) {
-    if (!busy) action(() => scan(id, repeat, profile));
+  function start(
+    id: number,
+    repeat?: number,
+    profile?: Profile,
+    revision?: Revision,
+  ) {
+    if (!busy) action(() => scan(id, repeat, profile, revision));
   }
   function add() {
     show("add");
@@ -317,6 +332,8 @@ function App() {
                   <Repositories
                     restricted={restricted}
                     add={add}
+                    approved={approved}
+                    requests={session.user?.requests ?? []}
                     start={start}
                     owner={owner}
                     remove={show}
@@ -371,10 +388,10 @@ function App() {
             {!restricted && (
               <>
                 <p>
-                  Enter a public GitHub repository with Python source. Scans use
-                  the default branch and include at most 400 Python files.
-                  Imported code receives Ruff checks and dependency inventory.
-                  Bandit runs only on bundled examples.
+                  Enter a public GitHub repository with Python source. Select a
+                  branch or commit after import. Scans include at most 400
+                  Python files. Imported code receives Ruff checks and
+                  dependency inventory. Bandit runs only on bundled examples.
                   {health.data?.profiles &&
                     " PyPI checks are limited to DevGuard X's own backend lock."}
                 </p>
@@ -388,7 +405,7 @@ function App() {
                       new FormData(e.currentTarget).get("url") || "",
                     ).trim();
                     if (
-                      !/^https:\/\/github\.com\/[a-z0-9-]+\/[a-z0-9_.-]+\/?$/i.test(
+                      !/^(?:https:\/\/github\.com\/)?[a-z0-9-]+\/[a-z0-9_.-]+\/?$/i.test(
                         url,
                       )
                     ) {
@@ -397,7 +414,16 @@ function App() {
                       );
                       return;
                     }
+                    const request =
+                      (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
+                        "value",
+                      ) === "request";
                     action(async () => {
+                      if (request) {
+                        await api("/repository-requests", "POST", { url });
+                        go("/repositories");
+                        return;
+                      }
                       const repo = await api<Repo>("/repositories", "POST", {
                         url,
                       });
@@ -406,10 +432,11 @@ function App() {
                   }}
                 >
                   <label>
-                    GitHub URL
+                    GitHub URL or owner/repository
                     <input
                       required
-                      type="url"
+                      type="text"
+                      maxLength={200}
                       name="url"
                       placeholder="https://github.com/owner/repository"
                     />
@@ -418,6 +445,18 @@ function App() {
                     <Plus />
                     {busy ? "Importing..." : "Import repository"}
                   </button>
+                  {owner && (
+                    <>
+                      <p>
+                        Outside the approved list? Ask an administrator to
+                        review the public repository for all approved
+                        developers.
+                      </p>
+                      <button value="request" disabled={busy}>
+                        Request approval
+                      </button>
+                    </>
+                  )}
                 </form>
                 {!owner && <hr />}
               </>

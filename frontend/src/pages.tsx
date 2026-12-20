@@ -30,15 +30,24 @@ import {
   api,
   date,
   type Finding,
+  type Revision,
+  type Proposal,
   type Profile,
   type Repo,
   type Scan,
   useData,
 } from "./data";
 
-export type Start = (id: number, repeat?: number, profile?: Profile) => void;
+export type Start = (
+  id: number,
+  repeat?: number,
+  profile?: Profile,
+  revision?: Revision,
+) => void;
 export function Repositories({
   add,
+  approved,
+  requests,
   start,
   remove,
   owner,
@@ -46,6 +55,8 @@ export function Repositories({
 }: {
   restricted: boolean;
   add: () => void;
+  approved: string[];
+  requests: Proposal[];
   start: Start;
   remove: (r: Repo) => void;
   owner: boolean;
@@ -75,6 +86,31 @@ export function Repositories({
           {restricted ? "Choose example" : "Add repository"}
         </button>
       </Heading>
+      {owner && (
+        <section className="panel prose">
+          <h3>Approved for import</h3>
+          <p>
+            {approved
+              .filter(
+                (name) =>
+                  !state.data?.some(
+                    (r) => r.slug.toLowerCase() === name.toLowerCase(),
+                  ),
+              )
+              .join(" · ") || "No additional approvals"}
+          </p>
+          {requests.length > 0 && (
+            <>
+              <h3>Request history</h3>
+              {requests.map((r) => (
+                <p key={r.id}>
+                  {r.slug} · {r.status} · {date(r.decided ?? r.created)}
+                </p>
+              ))}
+            </>
+          )}
+        </section>
+      )}
       <section className="panel">
         <div className="filters">
           <SearchBox placeholder="Search repositories" value={q} set={set} />
@@ -89,14 +125,33 @@ export function Repositories({
                   <ChevronRight />
                 </Link>
                 <p>
+                  {owner && "Imported · "}
                   {r.branch} · {r.sha.slice(0, 8)} ·{" "}
                   {r.latest ? date(r.latest.started) : "Never scanned"}
                 </p>
               </div>
+              {r.latest?.release && (
+                <span>
+                  {r.latest.release.scores.Overall != null
+                    ? r.latest.release.scores.Overall + "/100"
+                    : r.latest.release.scores["Code Quality"] != null
+                      ? "Quality " +
+                        r.latest.release.scores["Code Quality"] +
+                        "/100"
+                      : "Unscored"}
+                </span>
+              )}
               <Badge value={r.latest?.release?.status || r.latest?.status} />
               <button
                 disabled={!!r.latest && active(r.latest)}
-                onClick={() => start(r.id)}
+                onClick={() =>
+                  start(
+                    r.id,
+                    undefined,
+                    undefined,
+                    r.demo ? undefined : { branch: r.branch },
+                  )
+                }
               >
                 <Play />
                 Start scan
@@ -133,6 +188,8 @@ export function Repository({
   start: Start;
   profiles: boolean;
 }) {
+  const [branch, setBranch] = useState(""),
+    [commit, setCommit] = useState("");
   const [profile, setProfile] = useState<Profile>("full");
   const { id } = useParams();
   const state = useData<Repo>(
@@ -141,6 +198,8 @@ export function Repository({
   );
   if (!state.data) return <Load state={state} />;
   const r = state.data;
+  const meta = r.info?.details;
+  const invalid = !!commit && !/^[a-f0-9]{40}$/.test(commit);
   return (
     <>
       <Heading
@@ -167,9 +226,16 @@ export function Repository({
         )}
         <button
           className="primary"
-          disabled={!!r.latest && active(r.latest)}
+          disabled={invalid || (!!r.latest && active(r.latest))}
           onClick={() =>
-            start(r.id, undefined, !r.demo && profiles ? profile : undefined)
+            start(
+              r.id,
+              undefined,
+              !r.demo && profiles ? profile : undefined,
+              r.demo
+                ? undefined
+                : { branch: branch || undefined, commit: commit || undefined },
+            )
           }
         >
           <Play />
@@ -187,6 +253,56 @@ export function Repository({
           </a>
         )}
       </div>
+      {!r.demo && (
+        <section className="panel prose snapshot">
+          {meta ? (
+            <>
+              <h3>
+                {meta.language || "Language unknown"} · {meta.visibility} ·
+                GitHub #{meta.github_id}
+              </h3>
+              <p>{meta.description || "No description supplied"}</p>
+              <p>
+                Default branch {meta.default_branch} · Updated{" "}
+                {date(meta.updated)} · Checked {date(meta.refreshed)}
+              </p>
+              <p>
+                Latest commit on {r.branch} · <code>{meta.tip}</code>
+              </p>
+            </>
+          ) : (
+            <p>Start a new scan to refresh GitHub metadata.</p>
+          )}
+          <div className="revision">
+            <label>
+              Branch
+              <input
+                value={branch}
+                placeholder={meta?.default_branch || "Default branch"}
+                maxLength={250}
+                onChange={(e) => setBranch(e.target.value.trim())}
+              />
+            </label>
+            <label>
+              Commit SHA (optional)
+              <input
+                value={commit}
+                placeholder="Latest on this branch"
+                maxLength={40}
+                onChange={(e) => setCommit(e.target.value.trim().toLowerCase())}
+              />
+            </label>
+          </div>
+          {invalid ? (
+            <p role="alert">Enter the full 40-character hexadecimal SHA.</p>
+          ) : (
+            <p>
+              Leave both fields empty to scan the current default branch.
+              Earlier commits must belong to the selected branch.
+            </p>
+          )}
+        </section>
+      )}
       {!r.demo && profiles && (
         <p className="footnote">
           Full includes every eligible Python file. Application excludes the
@@ -317,12 +433,48 @@ export function Results({
             " selected, " + s.selection.excluded + " excluded"}
         </span>
       </div>
+      {s.trace && (
+        <section className="panel prose snapshot">
+          <h3>Execution history</h3>
+          <p>
+            {s.trace.environment}
+            {s.trace.github_id && " · GitHub #" + s.trace.github_id}
+          </p>
+          <ol className="timeline">
+            {s.trace.events.map((e) => (
+              <li key={e.state}>
+                <strong>{e.state}</strong>
+                <time dateTime={e.at} title={e.at}>
+                  {new Date(e.at).toLocaleTimeString()}
+                </time>
+              </li>
+            ))}
+          </ol>
+          {s.trace.discovery && (
+            <p>
+              {s.trace.discovery.files} files discovered ·{" "}
+              {s.trace.discovery.non_python} outside Python analysis ·{" "}
+              {Object.entries(s.trace.discovery.extensions)
+                .map(([k, n]) => k + " × " + n)
+                .join(" · ")}
+              {Object.keys(s.trace.discovery.extensions).length === 12 &&
+                " (top 12)"}
+            </p>
+          )}
+        </section>
+      )}
       {s.selection?.inventory && (
         <section className="panel prose">
           <h3>Dependency inventory</h3>
           <p>
             {s.selection.inventory.manifests} recognised manifests &middot;{" "}
             {s.selection.inventory.pins} unique numeric pins
+            {s.selection.inventory.declarations != null &&
+              " · " +
+                s.selection.inventory.declarations +
+                " declarations inspected · " +
+                s.selection.inventory.unresolved +
+                " unresolved"}
           </p>
           {Object.entries(s.selection.inventory.reasons).map(([reason, n]) => (
             <p key={reason}>
@@ -336,17 +488,41 @@ export function Results({
           </p>
         </section>
       )}
-      {s.release?.status === "INCOMPLETE" && (
-        <p className="panel info">
-          Coverage is incomplete. Missing checks cannot establish a clean
-          release. Review available findings and skipped inputs.
-        </p>
+      {r && (
+        <section className="panel prose">
+          <h3>
+            {
+              Object.entries(r.scores).filter(
+                ([key, value]) => key !== "Overall" && value != null,
+              ).length
+            }{" "}
+            of 3 required categories scored
+          </h3>
+          {r.status === "INCOMPLETE" && (
+            <p>
+              Coverage is incomplete. Hold release until all required checks
+              have evidence. A quality score alone cannot establish readiness.
+            </p>
+          )}
+          {r.status === "PASSED" && (
+            <p>
+              All required checks met their thresholds for the selected scope.
+            </p>
+          )}
+          {r.checks
+            .filter((c) => c.status === "WARNING" || c.status === "BLOCKED")
+            .map((c) => (
+              <p key={c.category + c.status}>
+                {c.category} · {c.reason}
+              </p>
+            ))}
+        </section>
       )}
       {s.error && <p className="problem">{s.error}</p>}
       {active(s) ? (
         <div role="status" className="panel empty">
           <RefreshCw className="animate-spin" />
-          <h3>{s.status} · checking snapshot</h3>
+          <h3>{s.status}</h3>
           <p>This page updates automatically.</p>
         </div>
       ) : (
@@ -597,8 +773,8 @@ export function Settings({
         <h3>Analysis scope</h3>
         {owner && (
           <p>
-            Two scan starts per minute, ten per day and fifty stored scans.
-            Sign out to run synthetic examples.
+            Two scan starts per minute, ten per day and fifty stored scans. Sign
+            out to run synthetic examples.
           </p>
         )}
         {!restricted && (
@@ -637,6 +813,8 @@ function Comparison({ id }: { id: number }) {
     compatible?: boolean;
     resolved?: number;
     unknown?: number;
+    previous_branch?: string;
+    current_branch?: string;
     previous_sha?: string;
     current_sha?: string;
     deltas: Record<string, number>;
@@ -657,13 +835,15 @@ function Comparison({ id }: { id: number }) {
       </p>
       {c.previous_sha && (
         <p>
-          {c.previous_sha.slice(0, 10)} &rarr; {c.current_sha?.slice(0, 10)}{" "}
-          &middot; {c.unknown} unknown due to coverage or configuration
+          {c.previous_branch} {c.previous_sha.slice(0, 10)} &rarr;{" "}
+          {c.current_branch} {c.current_sha?.slice(0, 10)} &middot; {c.unknown}{" "}
+          unknown due to coverage or configuration
         </p>
       )}
       {c.compatible === false && (
         <p>
-          Profiles or configurations differ, or historical scope is unavailable.
+          Repository identity, branch, profile or configuration differs or is
+          unavailable.
         </p>
       )}
       {c.tools.length ? (

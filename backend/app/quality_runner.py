@@ -1,8 +1,10 @@
 """Offline Ruff self-check entry point. No HTTP endpoint or dispatch credentials."""
 
+import io
 import json
 import re
 import sys
+import zipfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -19,6 +21,9 @@ def analyse(repo, revision, job, payload):
         or len(payload) > 12_000_000
     ):
         raise Invalid("Invalid job.")
+    with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+        if archive.comment != revision.encode("ascii"):
+            raise Invalid("Git archive revision mismatch.")
     files = extract(payload)
     with TemporaryDirectory() as tmp:
         folder = Path(tmp)

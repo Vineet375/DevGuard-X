@@ -7,6 +7,13 @@ import sys
 from pathlib import Path
 
 
+def unique_keys(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("Duplicate report field")
+    return result
+
+
 def validate(payload, revision, job, paths, version):
     if (
         len(payload) > 1_000_001
@@ -14,7 +21,7 @@ def validate(payload, revision, job, paths, version):
         or not re.fullmatch("[0-9]{1,20}-[0-9]{1,6}", job)
     ):
         raise ValueError("Invalid report envelope")
-    report = json.loads(payload)
+    report = json.loads(payload, object_pairs_hook=unique_keys)
     expected = dict(
         repo="Vineet375/DevGuard-X",
         revision=revision,
@@ -37,6 +44,7 @@ def validate(payload, revision, job, paths, version):
         if (
             not isinstance(row, dict)
             or set(row) != {"path", "rule", "line"}
+            or not isinstance(row["path"], str)
             or row["path"] not in paths
             or type(row["line"]) is not int
             or not 1 <= row["line"] <= 500001

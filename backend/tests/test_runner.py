@@ -27,7 +27,10 @@ def test_unsupported_job(values):
 def test_report_binding_and_replay(tmp_path):
     data = io.BytesIO()
     with zipfile.ZipFile(data, "w") as z:
+        z.comment = sha.encode()
         z.writestr("root/x.py", "import os\nraise RuntimeError()")
+    with pytest.raises(Invalid, match="revision mismatch"):
+        analyse(repo, "b" * 40, job, data.getvalue())
     report = analyse(repo, sha, job, data.getvalue())
     args = (tmp_path / "receipt", sha, job, {"x.py"}, report["version"])
     for change in [
@@ -39,6 +42,8 @@ def test_report_binding_and_replay(tmp_path):
     ]:
         with pytest.raises(ValueError):
             accept(json.dumps({**report, **change}), *args)
+    with pytest.raises(ValueError, match="Duplicate report field"):
+        accept('{"revision":"bad",' + json.dumps(report)[1:], *args)
     assert accept(json.dumps(report), *args) == 1
     with pytest.raises(FileExistsError):
         accept(json.dumps(report), *args)

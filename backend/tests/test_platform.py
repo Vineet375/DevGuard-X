@@ -7,7 +7,7 @@ import zipfile
 
 import pytest
 from app.core import TOOLS
-from app.models import Finding, ScannerExecution, Session
+from app.models import Coverage, Finding, ScannerExecution, Session
 from app.scanners import Incomplete, execute, run
 from app.services import jobs
 from app.services import snapshots as source
@@ -82,7 +82,13 @@ def test_bad_output(tmp_path, monkeypatch):
 
 def test_policy():
     tools = [ScannerExecution(scanner=x, status="Completed") for x in TOOLS]
+    assert assess(tools, []).status == "INCOMPLETE"
+    for tool in tools:
+        tool.coverage = Coverage(state="Complete", eligible=1, analysed=1, skipped=0)
     assert assess(tools, []).status == "PASSED"
+    tools[0].coverage.skipped = 1
+    assert assess(tools, []).scores["Overall"] is None
+    tools[0].coverage.skipped = 0
     high = Finding(scanner="Bandit", severity="High")
     assert assess(tools, [high]).status == "BLOCKED"
     assert (
@@ -158,7 +164,9 @@ def test_demo(client, name):
 
 
 def test_public_snapshot(client, monkeypatch):
-    monkeypatch.setattr(source, "github_head", lambda slug: ("main", "a" * 40))
+    monkeypatch.setattr(
+        source, "github_head", lambda slug: ("main", "a" * 40, {"github_id": "9"})
+    )
     monkeypatch.setattr(
         source,
         "fetch",
@@ -194,7 +202,14 @@ def test_failure(client, monkeypatch):
 
     monkeypatch.setattr(jobs, "snapshot", fail)
     id = client.post(f"/api/repositories/{repo['id']}/scans").json()["id"]
-    assert wait(client, id)["release"]["status"] == "INCOMPLETE"
+    result = wait(client, id)
+    assert result["release"]["status"] == "INCOMPLETE"
+    assert result["error"] == "Bad archive."
+    assert [e["state"] for e in result["trace"]["events"]] == [
+        "Queued",
+        "Preparing",
+        "Failed",
+    ]
 
 
 def test_unsafe_manifest(tmp_path, monkeypatch):
@@ -226,6 +241,7 @@ def test_interrupted_recovery(client):
                 status="Running",
             )
         )
+    assert client.post("/api/repositories/1/scans").status_code == 409
     assert client.delete("/api/repositories/1").status_code == 409
     with TestClient(app) as restarted:
         result = restarted.get("/api/scans/1").json()

@@ -66,7 +66,15 @@ def initialize(metadata):
     with engine.begin() as conn:
         if SCHEMA and not inspect(conn).has_schema(SCHEMA):
             conn.execute(CreateSchema(SCHEMA, if_not_exists=True))
-        additions = {"accounts", "repository_policy", "admin_audit", "account_restrictions"}
+        additions = {
+            "accounts",
+            "repository_policy",
+            "admin_audit",
+            "account_restrictions",
+            "repository_info",
+            "run_trace",
+            "repository_requests",
+        }
         metadata.create_all(
             conn, tables=[t for t in metadata.sorted_tables if t.name not in additions]
         )

@@ -26,3 +26,5 @@ Confirmed public health and dashboard connectivity. Recorded owner-observed coun
 ## 18-19 December 2026
 
 [Account cutover](deployment/DGX-20261218-04/README.md) reached production. Auth email delivery, private acceptance, automatic Render deployment and user job isolation remain open.
+
+DGX-20261220-05 · Added public repository review, branch and ancestor selection, worker event history and coverage-based release checks. Private production dispatch remains deferred.

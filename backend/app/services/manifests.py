@@ -43,6 +43,7 @@ class Inventory:
         self.pins = {}
         self.reasons = Counter()
         self.bytes = 0
+        self.declarations = 0
 
     def add(self, path, archive, entry):
         fmt = kind(path)
@@ -91,6 +92,7 @@ class Inventory:
             return
         if not lines:
             self.reasons["no exact declarations"] += 1
+        self.declarations += len(lines)
         for n, line in lines:
             match = PIN.fullmatch(line)
             if not match:
@@ -104,4 +106,10 @@ class Inventory:
             self.pins.setdefault(pin, []).append((path, n))
 
     def summary(self):
-        return dict(manifests=self.count, pins=len(self.pins), reasons=dict(self.reasons))
+        return dict(
+            declarations=self.declarations,
+            unresolved=self.declarations - sum(map(len, self.pins.values())),
+            manifests=self.count,
+            pins=len(self.pins),
+            reasons=dict(self.reasons),
+        )

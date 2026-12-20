@@ -157,7 +157,15 @@ try {
       executions,
       release,
       selection: result.selection,
+      trace: result.trace,
     });
+    expect(result.trace.events.map((e) => e.state)).toEqual([
+      "Queued",
+      "Preparing",
+      "Analyzing",
+      "Assessing",
+      status,
+    ]);
     await page.getByText("Scanner coverage").waitFor();
     await expect(
       page.getByText(release.status, { exact: true }).first(),
@@ -176,6 +184,13 @@ try {
       report.sessionIsolation = true;
       await other.close();
       await page.getByPlaceholder("Search findings").fill("B101");
+      await page
+        .locator("summary")
+        .filter({ hasText: "Review steps" })
+        .first()
+        .click();
+      await expect(page.getByText(/Use explicit validation/)).toBeVisible();
+      report.inlineGuidance = true;
       await page
         .getByText(/B101 ·/)
         .first()
