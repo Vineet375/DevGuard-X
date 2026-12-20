@@ -34,6 +34,14 @@ def main():
             break
         time.sleep(1)
     assert run["selection"]["profile"] == "full" and run["selection"]["excluded"] == 0
+    assert [e["state"] for e in run["trace"]["events"]] == [
+        "Queued",
+        "Preparing",
+        "Analyzing",
+        "Assessing",
+        run["status"],
+    ]
+    assert run["trace"]["discovery"]["files"] == 3
     statuses = {x["scanner"]: x["status"] for x in run["executions"]}
     print("Fixture executions", statuses)
     assert statuses["Ruff"] == statuses["Bandit"] == "Completed"

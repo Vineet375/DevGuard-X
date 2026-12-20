@@ -223,6 +223,8 @@ def start(
 ) -> s.Summary:
     repo = get(db, Repository, id)
     check_idle(db, id)
+    if revision and revision.branch is None and revision.commit is None:
+        revision = None
     if revision and (repeat is not None or repo.demo):
         raise HTTPException(422, "Fixtures and repeats have a fixed revision.")
     if (repeat is not None and profile is not None) or (

@@ -37,3 +37,5 @@
 - [DGX-20261220-04B](sessions/DGX-20261220-04B.md) resumes production testing and delivery. The [acceptance record](deployment/DGX-20261220-04B/README.md) separates live account evidence, public browser checks and simulated identity tests.
 
 - [DGX-20261220-05](sessions/DGX-20261220-05.md) covers repository requests, revision selection, scan history and release evidence across all eight stages. [Prompt](prompts/DGX-20261220-05.md), [permission](prompts/DGX-20261220-05-steering.md), [response extracts](responses/DGX-20261220-05.md), [measurements](metrics/DGX-20261220-05.md).
+
+- [CI compatibility correction](sessions/DGX-20261220-05.md#ci-compatibility-correction) records the disposable PostgreSQL failure and regression test.

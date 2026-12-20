@@ -142,3 +142,22 @@ def test_revision_history(client, monkeypatch):
     assert client.post(path, json=body).status_code == 422
     remote(monkeypatch, id=888)
     assert client.post(path).status_code == 409
+
+
+def test_empty_body_preserves_fixture_and_repeat(client, monkeypatch):
+    from app.services import jobs
+
+    def stop(*args):
+        raise snapshots.Invalid("Fixture stop.")
+
+    monkeypatch.setattr(jobs, "snapshot", stop)
+    repo = client.post("/api/repositories", json={"demo": "seeded"}).json()
+    path = f"/api/repositories/{repo['id']}/scans"
+    for route in [path, path + "?repeat=1"]:
+        assert client.post(route, json={"branch": "main"}).status_code == 422
+        assert client.post(route, json={"commit": old}).status_code == 422
+        response = client.post(route, json={})
+        assert response.status_code == 202
+        run = wait(client, response.json()["id"])
+        assert run["sha"] == repo["sha"]
+        assert run["error"] == "Fixture stop."
