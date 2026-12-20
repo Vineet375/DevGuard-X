@@ -14,3 +14,7 @@ Continue executing Master Prompt 05.
 Response to the request to leave the signed-in production Chrome tab open
 
 > Done
+
+Response to the optional public metadata credential question
+
+> I’ll set the public-read-only token privately in Render

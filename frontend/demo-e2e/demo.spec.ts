@@ -147,6 +147,9 @@ test("approved workspace, URL validation and sign-out", async ({ page }) => {
       /[0-9a-f]{40}/,
       { timeout: 20000 },
     );
+    await expect(
+      page.getByRole("button", { name: /Scan saved main/ }),
+    ).toBeVisible();
     await page.getByLabel("Branch", { exact: true }).fill("main");
     await page.getByLabel("Commit SHA").fill("bad");
     await expect(

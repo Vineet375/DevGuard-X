@@ -18,6 +18,12 @@ from fastapi.testclient import TestClient
 def check_requests(client, headers, root, second, demo_headers):
     from app.models import Audit
 
+    quota = "/api/admin/github-quota"
+    with patch.object(snapshots, "quota", return_value={"remaining": 0}) as check:
+        assert client.get(quota, headers=headers).status_code == 403
+        assert client.get(quota, headers=demo_headers).status_code == 403
+        check.assert_not_called()
+        assert client.get(quota, headers=root).json() == {"remaining": 0}
     path = "/api/repository-requests"
     proposal = {"url": "https://github.com/example/widget.git"}
     for h in [second, demo_headers]:

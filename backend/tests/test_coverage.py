@@ -65,14 +65,18 @@ def test_metadata_quota(monkeypatch, remaining):
     @contextmanager
     def remote(method, url, **options):
         calls.append(url)
-        headers = {"x-ratelimit-remaining": remaining} if remaining else {}
+        headers = (
+            {"x-ratelimit-remaining": remaining, "x-ratelimit-reset": "1800000000"}
+            if remaining
+            else {}
+        )
         yield type("Response", (), {"status_code": 403, "headers": headers})()
 
     monkeypatch.setattr(snapshots.httpx, "stream", remote)
     with pytest.raises(snapshots.Invalid):
         snapshots.github_head("other/repo")
     assert len(calls) == 1
-    message = "quota exhausted" if remaining == "0" else "HTTP 403"
+    message = "quota exhausted.*UTC" if remaining == "0" else "HTTP 403"
     with pytest.raises(snapshots.Invalid, match=message):
         snapshots.github_head("pallets/markupsafe")
     assert len(calls) == 2

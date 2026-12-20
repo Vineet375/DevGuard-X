@@ -161,3 +161,46 @@ def test_empty_body_preserves_fixture_and_repeat(client, monkeypatch):
         run = wait(client, response.json()["id"])
         assert run["sha"] == repo["sha"]
         assert run["error"] == "Fixture stop."
+
+
+def test_saved_revision_requires_the_exact_pair(client, monkeypatch):
+    remote(monkeypatch)
+    repo = client.post("/api/repositories", json={"url": "sample/widget"}).json()
+    path = f"/api/repositories/{repo['id']}/scans"
+    body = dict(saved=True, branch="main", commit=tip)
+    calls = remote(monkeypatch)
+    for forged in [dict(commit=old), dict(branch="other")]:
+        assert client.post(path, json={**body, **forged}).status_code == 409
+    assert client.post(path + "?repeat=1", json=body).status_code == 422
+    run = wait(client, client.post(path + "?profile=application", json=body).json()["id"])
+    assert run["selection"]["profile"] == "application"
+    assert run["sha"] == tip and run["branch"] == "main"
+    assert calls == ["https://codeload.github.com/sample/widget/zip/" + tip]
+
+
+def test_metadata_headers_and_limits(monkeypatch):
+    import secrets
+
+    monkeypatch.setattr(snapshots, "RENDER", True)
+    monkeypatch.setenv("DEVGUARD_GITHUB_READ_TOKEN", "github_pat_" + secrets.token_hex(30))
+    for url in ("https://api.github.com/repos/x/y", snapshots.QUOTA_URL):
+        assert "Authorization" in snapshots.github_headers(url)
+    for url in (
+        "https://codeload.github.com/x/y/zip/" + tip,
+        "https://api.github.com.example/repos/x/y",
+    ):
+        assert "Authorization" not in snapshots.github_headers(url)
+    monkeypatch.setattr(
+        snapshots,
+        "fetch",
+        lambda url: json.dumps(
+            dict(
+                resources=dict(
+                    core=dict(limit=60, remaining=2, reset=1800000000, unused="private")
+                )
+            )
+        ),
+    )
+    assert set(snapshots.quota()) == {"remaining", "limit", "reset"}
+    monkeypatch.setattr(snapshots, "RENDER", False)
+    assert "Authorization" not in snapshots.github_headers(snapshots.QUOTA_URL)

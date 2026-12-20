@@ -7,7 +7,7 @@ export interface Release {
   checks: { category: string; status: string; reason: string }[];
 }
 export type Profile = "full" | "application" | "tests" | "fixtures";
-export type Revision = { branch?: string; commit?: string };
+export type Revision = { saved?: boolean; branch?: string; commit?: string };
 export interface Proposal {
   id: number;
   slug: string;

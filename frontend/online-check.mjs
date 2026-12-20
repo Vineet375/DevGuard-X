@@ -9,8 +9,11 @@ if (process.argv[2] !== "--production-demo")
 const site = "https://devguard-x.vercel.app";
 const api = "https://devguard-x-api.onrender.com/api";
 const browser = await chromium.launch({ channel: "chrome" });
-const output = fileURLToPath(new URL("./test-results/", import.meta.url));
+const output = fileURLToPath(
+  new URL(`./test-results-local/online-${Date.now()}/`, import.meta.url),
+);
 mkdirSync(output, { recursive: true });
+console.log("Public acceptance directory", output);
 const report = { site, api, started: new Date(), scans: [], pageErrors: 0 };
 try {
   const page = await browser.newPage({

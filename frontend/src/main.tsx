@@ -63,6 +63,27 @@ function App() {
   const [modal, show] = useState<"add" | Repo | null>(null),
     [error, problem] = useState(""),
     [busy, wait] = useState(false);
+  const [quota, setQuota] = useState("");
+  async function checkQuota() {
+    wait(true);
+    try {
+      const q = await api<{ remaining: number; limit: number; reset: string }>(
+        "/admin/github-quota",
+      );
+      setQuota(
+        q.remaining +
+          " of " +
+          q.limit +
+          " GitHub core requests remaining. Reset " +
+          new Date(q.reset).toLocaleString() +
+          ". Shared network availability can vary.",
+      );
+    } catch (e) {
+      setQuota((e as Error).message);
+    } finally {
+      wait(false);
+    }
+  }
   const [rev, refresh] = useState(0);
   const health = useData<Health>("/health");
   const cloud = health.data?.mode === "demo";
@@ -146,6 +167,7 @@ function App() {
     if (!busy) action(() => scan(id, repeat, profile, revision));
   }
   function add() {
+    setQuota("");
     show("add");
   }
   function demo(name: string) {
@@ -458,6 +480,14 @@ function App() {
                     </>
                   )}
                 </form>
+                {session.user?.admin && (
+                  <>
+                    <button disabled={busy} type="button" onClick={checkQuota}>
+                      Check GitHub quota
+                    </button>
+                    {quota && <p role="status">{quota}</p>}
+                  </>
+                )}
                 {!owner && <hr />}
               </>
             )}

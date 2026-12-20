@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 
 class Import(BaseModel):
@@ -52,6 +52,7 @@ class Selection(BaseModel):
 
 class Revision(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    saved: StrictBool = False
     branch: str | None = Field(None, min_length=1, max_length=250)
     commit: str | None = Field(None, pattern=r"^[a-f0-9]{40}$")
 

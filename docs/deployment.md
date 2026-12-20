@@ -58,3 +58,9 @@ After deployment run node frontend/online-check.mjs --production-demo once. It c
 ### Diagnosing a stalled CI gate
 
 Compare Render's service branch, root directory, build filters and autoDeployTrigger with the exact pushed SHA. Inspect commit_ignored and build_started events and the deploy trigger. A successful API-triggered build alone does not verify webhook delivery. If checksPass is set but no event arrives, verify the provider installation and event delivery before changing deployment policy. The connector can inspect service state and trigger a deploy, but cannot repair a GitHub App installation. Use the existing service only after checking all required jobs, the live main tip and absence of a pending deploy. Confirm the Render SHA via /api/health and Vercel production alias separately. Keep the hook disabled while native deployment is enabled.
+
+### Shared GitHub quota
+
+The API supports an optional Render secret named DEVGUARD_GITHUB_READ_TOKEN. Use an expiring fine-grained token restricted to public repositories with read-only access. Keep it out of Vercel, workflows, logs, evidence and scanner processes. A format check cannot establish granted permissions. The service sends it only to fixed GitHub REST metadata and quota routes, never to archive downloads. It still verifies visibility and admission. Missing configuration retains anonymous access. An invalid credential fails closed.
+
+In Add repository an administrator can check GitHub's [core allowance](https://docs.github.com/en/rest/rate-limit/rate-limit) twice per minute. Observe the [provider reset time](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) on quota errors. Snapshot scans and repeats still depend on public archive availability. The online acceptance command now writes each run under ignored frontend/test-results-local/online-* so ordinary Playwright cleanup cannot remove it.

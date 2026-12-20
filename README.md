@@ -68,3 +68,5 @@ Playwright needs local Chrome and free ports 5173 and 8000 for the original work
 [GitHub Actions](https://github.com/Vineet375/DevGuard-X/actions/workflows/verify.yml) runs backend tests, frontend tests, a production build and a Chromium browser workflow on pushes and pull requests. See [publication evidence](evidence/07-ship/README.md) and the [Git workflow](AGENTS.md#github-version-control-and-continuous-delivery).
 
 See [architecture](docs/architecture.md), [threat model](docs/threat-model.md), [roadmap](docs/implementation-roadmap.md) and [evidence](evidence/README.md). No passing assessment guarantees safety.
+
+**GitHub rate limits** · Administrators can check the current allowance from Add repository. Use Scan saved on a previous import to analyze the displayed snapshot without a new branch lookup. It will not refresh the branch. See [deployment guidance](docs/deployment.md#shared-github-quota).

@@ -273,6 +273,24 @@ export function Repository({
           ) : (
             <p>Start a new scan to refresh GitHub metadata.</p>
           )}
+          <div className="actions">
+            <button
+              disabled={!!r.latest && active(r.latest)}
+              onClick={() =>
+                start(r.id, undefined, profile, {
+                  saved: true,
+                  branch: r.branch,
+                  commit: r.sha,
+                })
+              }
+            >
+              Scan saved {r.branch} · {r.sha.slice(0, 8)}
+            </button>
+            <span>
+              Uses the stored revision and selected profile without refreshing
+              GitHub metadata.
+            </span>
+          </div>
           <div className="revision">
             <label>
               Branch

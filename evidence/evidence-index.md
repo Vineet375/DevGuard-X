@@ -39,3 +39,5 @@
 - [DGX-20261220-05](sessions/DGX-20261220-05.md) covers repository requests, revision selection, scan history and release evidence across all eight stages. [Prompt](prompts/DGX-20261220-05.md), [permission](prompts/DGX-20261220-05-steering.md), [response extracts](responses/DGX-20261220-05.md), [measurements](metrics/DGX-20261220-05.md).
 
 - [CI compatibility correction](sessions/DGX-20261220-05.md#ci-compatibility-correction) records the disposable PostgreSQL failure and regression test.
+
+- [Verified production API, initial acceptance and metadata quota](sessions/DGX-20261220-05.md#production-quota-diagnosis-and-resilience).

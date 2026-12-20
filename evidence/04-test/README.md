@@ -21,3 +21,5 @@ Seeded demo returned two Bandit, one Ruff and five distinct pip-audit findings. 
 - First Vite build warned about a large chunk. Separated chart code. First sandbox browser teardown retained the test ports. Stopped only the identified test servers and reran outside the sandbox. Final browser test exited cleanly.
 
 [DGX-20261220-05](../sessions/DGX-20261220-05.md) · 107 Python, 16 frontend, 1 local and 6 restricted Playwright checks passed. Includes live GitHub reads through the local restricted application and disposable role tests.
+
+[Quota and snapshot follow-up](../sessions/DGX-20261220-05.md#production-quota-diagnosis-and-resilience) · 110 Python tests, 16 frontend tests and seven local browser workflows.

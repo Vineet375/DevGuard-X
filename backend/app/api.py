@@ -107,6 +107,18 @@ def policy(body: accounts.Rule, db: DB):
     return accounts.policy(db, body)
 
 
+@router.get("/admin/github-quota")
+def github_quota(db: DB):
+    actor = identity.member(db, admin=True)
+    if not demo.allowance(actor.uid, "quota", 2):
+        raise HTTPException(429, "Check again in a minute.")
+    db.rollback()
+    try:
+        return source.quota()
+    except Exception:
+        raise HTTPException(503, "GitHub quota information unavailable.") from None
+
+
 @router.post("/repository-requests", status_code=201)
 def propose(body: accounts.Proposal, db: DB):
     return accounts.propose(db, body)
@@ -152,6 +164,8 @@ def import_repository(body: s.Import, db: Session) -> s.Repo:
         else:
             db.rollback()
             branch, sha, details = source.github_head(slug)
+    except source.MetadataLimit as exc:
+        raise HTTPException(503, str(exc)) from None
     except source.Invalid as exc:
         raise HTTPException(422, str(exc)) from None
     except HTTPException:
@@ -223,7 +237,8 @@ def start(
 ) -> s.Summary:
     repo = get(db, Repository, id)
     check_idle(db, id)
-    if revision and revision.branch is None and revision.commit is None:
+    saved = bool(revision and revision.saved)
+    if revision and not saved and revision.branch is None and revision.commit is None:
         revision = None
     if revision and (repeat is not None or repo.demo):
         raise HTTPException(422, "Fixtures and repeats have a fixed revision.")
@@ -238,7 +253,7 @@ def start(
     if db.info.get("uid") and not demo.allowance(db.info["uid"], "scan", 2):
         raise HTTPException(429, "Account scan limit reached. Retry in a minute.")
     head = None
-    if repeat is None and not repo.demo:
+    if repeat is None and not repo.demo and not saved:
         slug = repo.slug
         db.rollback()
         try:
@@ -268,6 +283,11 @@ def start(
             github_id = old.trace.github_id if old.trace else None
             branch, sha = old.branch, old.sha
             profile = old.selection.profile if old.selection else "full"
+        elif saved:
+            if (revision.branch, revision.commit) != (repo.branch, repo.sha):
+                raise HTTPException(409, "Saved snapshot changed. Refresh the repository.")
+            branch, sha = repo.branch, repo.sha
+            github_id = repo.info.details["github_id"] if repo.info else None
         elif repo.demo:
             branch, sha = repo.branch, repo.sha
         else:

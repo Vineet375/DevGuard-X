@@ -1,18 +1,20 @@
 import hashlib
 import io
 import json
+import os
 import re
 import stat
 import time
 import zipfile
 from collections import Counter
+from datetime import UTC, datetime
 from pathlib import PurePosixPath
 from urllib.parse import quote
 
 import httpx
 
 from .. import access
-from ..core import DEMO, ROOT
+from ..core import DEMO, RENDER, ROOT
 from ..models import now
 from .manifests import Inventory
 from .profiles import selected
@@ -38,6 +40,30 @@ def parse_url(url):
     return "/".join(match.groups())
 
 
+QUOTA_URL = "https://api.github.com/rate_limit"
+
+
+def github_headers(url):
+    headers = {"Accept-Encoding": "identity", "User-Agent": "DevGuard-X"}
+    if RENDER and (url == QUOTA_URL or url.startswith("https://api.github.com/repos/")):
+        token = os.getenv("DEVGUARD_GITHUB_READ_TOKEN", "")
+        if token:
+            if not re.fullmatch(r"github_pat_[A-Za-z0-9_]{30,240}", token):
+                raise Invalid("Invalid GitHub metadata configuration.")
+            headers["Authorization"] = "Bearer " + token
+    return headers
+
+
+def quota():
+    core = json.loads(fetch(QUOTA_URL))["resources"]["core"]
+    left, total, reset = (core[k] for k in ("remaining", "limit", "reset"))
+    if not all(type(n) is int for n in (left, total, reset)) or not 0 <= left <= total:
+        raise Invalid("Invalid quota response.")
+    return dict(
+        remaining=left, limit=total, reset=datetime.fromtimestamp(reset, UTC).isoformat()
+    )
+
+
 def fetch(url, limit=512000):
     deadline = time.monotonic() + (20 if limit > 512000 else 5)
     data = bytearray()
@@ -47,14 +73,19 @@ def fetch(url, limit=512000):
         timeout=5,
         trust_env=False,
         follow_redirects=False,
-        headers={"Accept-Encoding": "identity", "User-Agent": "DevGuard-X"},
+        headers=github_headers(url),
     ) as res:
         if (
             res.status_code in (403, 429)
             and url.startswith("https://api.github.com/repos/")
             and res.headers.get("x-ratelimit-remaining") == "0"
         ):
-            raise MetadataLimit("GitHub metadata quota exhausted. Try again later.")
+            retry = "Try again later."
+            reset = res.headers.get("x-ratelimit-reset", "")
+            if re.fullmatch("[0-9]{10}", reset):
+                utc = datetime.fromtimestamp(int(reset), UTC)
+                retry = f"Retry after {utc:%d %b %Y %H:%M:%S} UTC."
+            raise MetadataLimit("GitHub metadata quota exhausted. " + retry)
         if (
             res.status_code != 200
             or res.headers.get("content-encoding", "identity") != "identity"
