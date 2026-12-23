@@ -28,3 +28,5 @@ Confirmed public health and dashboard connectivity. Recorded owner-observed coun
 [Account cutover](deployment/DGX-20261218-04/README.md) reached production. Auth email delivery, private acceptance, automatic Render deployment and user job isolation remain open.
 
 DGX-20261220-05 · Added public repository review, branch and ancestor selection, worker event history and coverage-based release checks. Private production dispatch remains deferred.
+
+DGX-20261223-05A · Live DevGuard X URL import and MarkupSafe scan verified. Private remote execution and automatic Render delivery remain open.

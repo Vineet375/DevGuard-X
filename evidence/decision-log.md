@@ -13,3 +13,5 @@ DGX-20261217-03. Use bounded PyPI metadata for matching first-party lock pins. T
 DGX-20261218-04. Use Supabase Auth and session checks, an explicit UUID administrator, no implicit legacy transfer, an offline self-check and a gated deploy hook fallback. [Session](sessions/DGX-20261218-04.md).
 
 DGX-20261220-05 · Keep imported source in the existing bounded worker. Public workflow inputs or artifacts could disclose workspace results. Strengthen CI archive binding separately. Require branch ancestry for older revisions, measured category coverage and matching branch identities for comparison. See [execution boundaries](../docs/scanner-execution.md).
+
+DGX-20261223-05A · Retained public Playwright screenshots and selected scan fields, excluding account screens. Checked history before the one authorized live scan to prevent duplicate work.

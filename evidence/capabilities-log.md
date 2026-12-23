@@ -13,3 +13,5 @@ DGX-20261217-03 used Git and diff review, installed implementation inspection, o
 DGX-20261218-04. Shell, Git, file changes, official web references, Supabase, Render, Vercel, GitHub and automated Chrome tests. [Session](sessions/DGX-20261218-04.md).
 
 DGX-20261220-05 · PowerShell and Git verified changes and locks. FastAPI clients exercised authorization using disposable data. Vitest and Playwright checked the browser surface. Provider integrations distinguish deployed state from CI. See [session](sessions/DGX-20261220-05.md).
+
+DGX-20261223-05A · Chrome accessibility verified the signed-in workflow. Read-only Supabase checks independently confirmed coverage and worker timestamps. Provider state and public health verified the revision.

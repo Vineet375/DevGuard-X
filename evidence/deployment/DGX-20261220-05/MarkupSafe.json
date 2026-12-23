@@ -1,0 +1,106 @@
+{
+  "branch": "main",
+  "sha": "4e111271b1494995708a9e878a10829b5e10c7ba",
+  "status": "Partially completed",
+  "files": 12,
+  "profile": "full",
+  "excluded": 0,
+  "decision": "INCOMPLETE",
+  "scores": {
+    "Security": null,
+    "Code Quality": 100,
+    "Dependencies": null,
+    "Overall": null
+  },
+  "discovery": {
+    "files": 47,
+    "non_python": 35,
+    "extensions": {
+      ".yaml": 7,
+      ".rst": 7,
+      ".md": 4,
+      "other": 3,
+      ".svg": 3,
+      ".json": 1,
+      ".sh": 1,
+      ".yml": 1,
+      ".txt": 1,
+      ".in": 1,
+      ".bat": 1,
+      ".toml": 1
+    }
+  },
+  "events": [
+    {
+      "state": "Queued",
+      "at": "2026-12-23T15:22:46.519463+00:00"
+    },
+    {
+      "state": "Preparing",
+      "at": "2026-12-23T15:22:48.477139+00:00"
+    },
+    {
+      "state": "Downloading",
+      "at": "2026-12-23T15:22:49.722865+00:00"
+    },
+    {
+      "state": "Analyzing",
+      "at": "2026-12-23T15:22:52.239755+00:00"
+    },
+    {
+      "state": "Assessing",
+      "at": "2026-12-23T15:22:53.317623+00:00"
+    },
+    {
+      "state": "Partially completed",
+      "at": "2026-12-23T15:22:55.636740+00:00"
+    }
+  ],
+  "started": "2026-12-23T15:22:46.519463+00:00",
+  "finished": "2026-12-23T15:22:55.636760+00:00",
+  "inventory": {
+    "declarations": 0,
+    "unresolved": 0,
+    "manifests": 3,
+    "pins": 0,
+    "reasons": {
+      "no static project.dependencies": 1,
+      "unsupported manifest format": 2
+    }
+  },
+  "executions": [
+    {
+      "scanner": "Bandit",
+      "status": "Incomplete",
+      "version": "1.9.4",
+      "seconds": 0,
+      "coverage": "Unsupported",
+      "eligible": 12,
+      "analysed": 0,
+      "skipped": 12,
+      "findings": 0
+    },
+    {
+      "scanner": "pip-audit",
+      "status": "Incomplete",
+      "version": "2.10.1",
+      "seconds": 0,
+      "coverage": "Unsupported",
+      "eligible": 0,
+      "analysed": 0,
+      "skipped": 0,
+      "findings": 0
+    },
+    {
+      "scanner": "Ruff",
+      "status": "Completed",
+      "version": "0.17.7",
+      "seconds": 0.02,
+      "coverage": "Complete",
+      "eligible": 12,
+      "analysed": 12,
+      "skipped": 0,
+      "findings": 0
+    }
+  ]
+}

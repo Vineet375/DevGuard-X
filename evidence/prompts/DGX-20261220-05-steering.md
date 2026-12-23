@@ -18,3 +18,7 @@ Response to the request to leave the signed-in production Chrome tab open
 Response to the optional public metadata credential question
 
 > I’ll set the public-read-only token privately in Render
+
+Owner response confirming the private Render configuration was saved without deploying
+
+> Saved only done

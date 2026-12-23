@@ -41,3 +41,5 @@
 - [CI compatibility correction](sessions/DGX-20261220-05.md#ci-compatibility-correction) records the disposable PostgreSQL failure and regression test.
 
 - [Verified production API, initial acceptance and metadata quota](sessions/DGX-20261220-05.md#production-quota-diagnosis-and-resilience).
+
+- [DGX-20261223-05A](sessions/DGX-20261223-05A.md) completes the Master Prompt 05 production review across the eight stages. [Acceptance matrix and public screenshots](deployment/DGX-20261220-05/README.md).
