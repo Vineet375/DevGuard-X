@@ -53,3 +53,5 @@
 - [First verified hook delivery](deployment/DGX-20261224-06/README.md#verified-ci-gated-automatic-deployment) records the passing main check, Render trigger, health, worker rejection and production alias.
 
 - [Cold-start read recovery and eighth browser regression](sessions/DGX-20261225-06A.md#read-recovery-after-cold-start).
+
+- [DGX-20261225-07](sessions/DGX-20261225-07.md) covers all eight stages for release intelligence. [Prompt](prompts/DGX-20261225-07.md), [approvals](prompts/DGX-20261225-07-steering.md), [responses](responses/DGX-20261225-07.md) and [fixture evaluation](metrics/DGX-20261225-07.md).

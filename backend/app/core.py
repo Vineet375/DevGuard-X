@@ -56,14 +56,9 @@ if host := os.getenv("RENDER_EXTERNAL_HOSTNAME"):
     HOSTS.append(host)
     ORIGINS.append(f"https://{host}")
 
-PROVIDERS = {
-    "openai": "https://api.openai.com/v1/chat/completions",
-    "groq": "https://api.groq.com/openai/v1/chat/completions",
-}
-PROVIDER = os.getenv("DEVGUARD_PROVIDER", "openai")
-MODEL = os.getenv("DEVGUARD_MODEL")
-KEY = None if DEMO else os.getenv("DEVGUARD_API_KEY")
-AI = bool(KEY and MODEL and PROVIDER in PROVIDERS)
+# General per-finding generation is retired. Only the isolated admin pilot may call out.
+KEY = None
+AI = False
 TOOLS = {"Bandit": "Security", "Ruff": "Code Quality", "pip-audit": "Dependencies"}
 
 

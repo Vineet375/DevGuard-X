@@ -1,5 +1,5 @@
 # DevGuard X
-**AI-Powered Software Reliability and Release Intelligence Platform**
+**Software reliability and release intelligence with a synthetic AI pilot**
 
 Detect. Explain. Verify. Release.
 
@@ -12,6 +12,12 @@ DevGuard X helps software developers identify security vulnerabilities, code-qua
 ## Current coverage
 
 Import a small public GitHub repository for Ruff quality analysis or use the two synthetic examples to exercise the full three-tool pipeline. Full, application, test and fixture profiles report scope and exclusions. Imported repositories remain INCOMPLETE because Bandit is restricted. DevGuard X can also check matching backend lock pins against PyPI. Other imports receive manifest inventory only.
+
+## Understand a release
+
+Open a finished scan or select **Review plan** on the dashboard. The report explains the stored decision, links findings to review steps and shows which mandatory checks lack coverage. Expand a task for impact, examples where available and verification instructions. Marking a review records progress for that scan only. Copy or download the plan, then compare a subsequent scan before drawing conclusions about a fix.
+
+Workspace intelligence is deterministic. [How reports work](docs/intelligence.md) also describes the separate administrator-only experiment in selecting one verification step for a bundled sample.
 
 ## Cloud demonstration
 
@@ -49,7 +55,7 @@ Open [the dashboard](http://127.0.0.1:5173), [health](http://127.0.0.1:8000/api/
 3. Use **Add repository → Improved scan** to run the second synthetic repository. These are separate examples. Never execute or install their contents. Advisory lookup contacts PyPI. Offline failures leave scores unavailable.
 4. For public Python quality checks enter `pallets/markupsafe` or https://github.com/pallets/markupsafe. From the repository page, leave the revision blank for the default branch or enter a branch and optionally its tip or an earlier full commit SHA. The list shortcut refreshes the displayed branch. Repeat preserves the recorded revision and profile. GitHub API limits and snapshot availability apply. Deleting an entry removes its local history.
 
-No key is required. To opt in to AI, copy .env.example to .env, set DEVGUARD_PROVIDER to openai or groq, set DEVGUARD_MODEL and DEVGUARD_API_KEY and restart the backend. Only explicit generation sends the scanner, severity and rule to the provider. Verify AI suggestions independently. Keys stay on the backend. Use DEVGUARD_DATA to override the default .data storage directory.
+No AI key is required. Desktop explanations and exports stay local. Legacy free-form generation settings are ignored. Use DEVGUARD_DATA to override the default .data storage directory.
 
 ## Verification
 

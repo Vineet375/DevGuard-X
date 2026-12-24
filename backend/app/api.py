@@ -19,10 +19,10 @@ from .models import (
     Session,
     now,
 )
-from .services import jobs, remote_jobs
+from .services import comparison, intelligence, jobs, pilot, remote_jobs
 from .services import snapshots as source
 from .services.explain import explain
-from .services.policy import PENALTIES, WEIGHTS, complete
+from .services.policy import PENALTIES, WEIGHTS
 from .services.profiles import CONFIG, Profile
 
 router = APIRouter(prefix="/api")
@@ -66,6 +66,7 @@ def health():
         status="ok",
         accounts=bool(identity.publishable()),
         profiles=True,
+        intelligence=True,
         independent=remote_jobs.enabled(),
         revision=core.REVISION,
         mode=core.MODE,
@@ -95,7 +96,14 @@ def profile(body: accounts.Profile, db: DB):
 
 @router.get("/admin")
 def administration(db: DB):
-    return accounts.overview(db)
+    return {**accounts.overview(db), "pilot": pilot.configured()}
+
+
+@router.post("/admin/synthetic-review")
+def synthetic_review(db: DB, request: Request):
+    if request.url.query or request.headers.get("content-length", "0") != "0":
+        raise HTTPException(400, "The pilot accepts no inputs.")
+    return pilot.run(db)
 
 
 @router.post("/admin/accounts/{uid}")
@@ -429,86 +437,16 @@ def dashboard(db: DB):
 @router.get("/scans/{id}/comparison")
 def compare(id: int, db: DB):
     """Compare with the last earlier run of this repository. Never infer a fix."""
-    current = get(db, Scan, id)
-    previous = db.scalar(
-        select(Scan)
-        .where(Scan.repo_id == current.repo_id, Scan.id < id)
-        .order_by(Scan.id.desc())
-        .limit(1)
-    )
-    if not previous or not current.release or not previous.release:
-        return None
+    return comparison.between(db, get(db, Scan, id))[0]
 
-    def covered(scan):
-        return {
-            (x.scanner, x.version, x.coverage.scope) for x in scan.executions if complete(x)
-        }
 
-    compatible = bool(
-        current.branch == previous.branch
-        and current.slug == previous.slug
-        and (
-            (
-                current.branch == "fixture"
-                and len(current.sha) == 64
-                and len(previous.sha) == 64
-            )
-            or (
-                current.trace
-                and previous.trace
-                and current.trace.github_id
-                and current.trace.github_id == previous.trace.github_id
-            )
-        )
-        and current.selection
-        and previous.selection
-        and current.selection.profile == previous.selection.profile
-        and current.selection.config == previous.selection.config
-    )
-    common = (
-        {tool for tool, _, _ in covered(current) & covered(previous)}
-        if compatible
-        else set()
-    )
+@router.get("/scans/{id}/intelligence")
+def report(id: int, db: DB) -> intelligence.Report:
+    return intelligence.build(db, get(db, Scan, id))
 
-    def keys(scan):
-        return {x.fingerprint for x in scan.findings if x.scanner in common}
 
-    old, new = keys(previous), keys(current)
-    before, after = previous.release, current.release
-    deltas = {}
-    for key, score in after.scores.items():
-        prior = before.scores.get(key)
-        if (
-            prior is not None
-            and score is not None
-            and previous.files == current.files
-            and (
-                key in [core.TOOLS[core.policy_tool(x)] for x in common] or len(common) == 3
-            )
-        ):
-            deltas[key] = score - prior
-    return dict(
-        previous=previous.id,
-        compatible=compatible,
-        previous_branch=previous.branch,
-        current_branch=current.branch,
-        previous_sha=previous.sha,
-        current_sha=current.sha,
-        resolved=len(old - new),
-        unknown=len(
-            {
-                x.fingerprint
-                for s in (current, previous)
-                for x in s.findings
-                if x.scanner not in common
-            }
-        ),
-        tools=sorted(common),
-        added=len(new - old),
-        persistent=len(old & new),
-        absent=len(old - new),
-        deltas=deltas,
-        prior=before.status,
-        current=after.status,
-    )
+@router.post("/scans/{id}/checklist")
+def review_task(id: int, body: intelligence.Review, db: DB):
+    with jobs.lock:
+        db.expire_all()
+        return intelligence.update(db, get(db, Scan, id), body)

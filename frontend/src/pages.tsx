@@ -1,3 +1,4 @@
+import { Intelligence } from "./intelligence";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -659,6 +660,7 @@ export function Results({
                 ),
               )}
             </div>
+            <Intelligence key={s.id} id={s.id} />
             {release ? (
               <>
                 <section className="panel">
@@ -902,8 +904,8 @@ export function Settings({
           {ai
             ? "AI available on request. Only scanner, rule and severity are sent."
             : restricted || owner
-              ? "Only local guidance is available in the cloud."
-              : "Local guidance enabled. Optional AI is unconfigured."}
+              ? "Workspace reports use deterministic guidance. The separate administrator pilot accepts only the bundled sample."
+              : "Deterministic guidance enabled. Repository data stays local."}
         </p>
       </section>
       <Method />

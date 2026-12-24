@@ -1,3 +1,4 @@
+import { Intelligence } from "./intelligence";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -78,6 +79,7 @@ export function Overview({
   const state = useData<Dashboard>("/dashboard", (d) => d.latest.some(active));
   if (!state.data) return <Load state={state} />;
   const d = state.data;
+  const latest = d.recent.find((s) => s.finished && s.release);
   return (
     <>
       <Heading
@@ -131,6 +133,7 @@ export function Overview({
           </Link>
         ))}
       </div>
+      {latest && <Intelligence compact id={latest.id} key={latest.id} />}
       <div className="split">
         <section className="panel health">
           <h2>

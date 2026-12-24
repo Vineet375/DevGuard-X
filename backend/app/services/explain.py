@@ -1,5 +1,3 @@
-import httpx
-
 from .. import core
 
 
@@ -43,43 +41,4 @@ def explain(row, generate):
         "source": "Local guidance",
         "text": f"{row.rule} · {impact} {fallback} Rerun {row.scanner} on the revised snapshot and compare coverage. Static evidence alone cannot confirm runtime impact.",
     }
-    if not generate or not core.AI or row.scanner == "PyPI":
-        return answer
-    # No source, free-form descriptions, paths, URLs or repository names cross this boundary.
-    import re
-
-    if not re.fullmatch("[a-zA-Z0-9-]{1,64}", row.rule):
-        return answer
-    try:
-        data = {
-            "model": core.MODEL,
-            "max_tokens": 320,
-            "messages": [
-                {
-                    "role": "system",
-                    "content": "Explain only this scanner rule and severity. Give potential impact, suggested remediation, verification steps and uncertainty. Do not assert exploitability, add vulnerabilities, score or decide release. Plain text only.",
-                },
-                {
-                    "role": "user",
-                    "content": f"{row.scanner} rule {row.rule}, severity {row.severity}.",
-                },
-            ],
-        }
-        response = httpx.post(
-            core.PROVIDERS[core.PROVIDER],
-            json=data,
-            headers={"Authorization": "Bearer " + core.KEY},
-            timeout=12,
-            trust_env=False,
-        )
-        response.raise_for_status()
-        generated = response.json()["choices"][0]["message"]["content"].strip()
-        if generated:
-            return {
-                "source": "AI suggestion · verify independently",
-                "text": generated[:2400],
-            }
-    except Exception:
-        pass
-    answer["source"] = "Provider unavailable · local guidance"
     return answer

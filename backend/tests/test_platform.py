@@ -252,17 +252,15 @@ def test_interrupted_recovery(client):
 
 
 def test_provider_boundary(monkeypatch):
-    from app.services import explain
+    from app.services import explain, pilot
 
-    monkeypatch.setattr(explain.core, "AI", True)
-    monkeypatch.setattr(explain.core, "KEY", "test")
     calls = []
 
-    def provider(*args, **kwargs):
+    def unavailable(*args, **kwargs):
         calls.append(kwargs["json"])
         raise TimeoutError
 
-    monkeypatch.setattr(explain.httpx, "post", provider)
+    monkeypatch.setattr(pilot.httpx, "stream", unavailable)
     answer = explain.explain(
         Finding(
             scanner="Ruff",
@@ -273,10 +271,13 @@ def test_provider_boundary(monkeypatch):
         ),
         True,
     )
+    assert not calls and "Local guidance" in answer["source"]
+    monkeypatch.setattr(pilot, "configured", lambda: True)
+    monkeypatch.setenv("DEVGUARD_GROQ_PILOT_KEY", "synthetic")
+    assert pilot.suggest(pilot.Groq())["mode"] == "Deterministic"
     assert (
         len(calls) == 1 and "sensitive" not in str(calls) and "untrusted" not in str(calls)
     )
-    assert "local guidance" in answer["source"]
 
 
 def test_duplicate_advisories(tmp_path, monkeypatch):

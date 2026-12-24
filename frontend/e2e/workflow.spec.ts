@@ -10,7 +10,7 @@ test("real fixture through local UI", async ({ page }) => {
   });
   await page.screenshot({ path: "test-results/results.png", fullPage: true });
   await page.getByPlaceholder("Search findings").fill("B101");
-  await page.getByText(/B101 ·/).click();
+  await page.getByRole("link", { name: /B101 ·/ }).click();
   await page.getByText("Show local guidance").click();
   await expect(page.getByText("Local guidance", { exact: true })).toBeVisible();
   await expect(

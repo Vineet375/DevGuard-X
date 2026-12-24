@@ -107,6 +107,23 @@ def exercise(client):
     assert client.post(path, json={}).status_code == 401
     assert client.post(path, content=b"x" * (wire.LIMIT + 1)).status_code == 413
     assert client.get("/api/admin", headers=other).status_code == 403
+    from app.services import pilot
+
+    with (
+        patch.object(pilot, "configured", return_value=True),
+        patch.object(
+            pilot.Groq,
+            "choose",
+            return_value=(b'{"rule":"F401","severity":"Low","focus":"usage"}', 12),
+        ) as model,
+    ):
+        assert client.post("/api/admin/synthetic-review", headers=other).status_code == 403
+        model.assert_not_called()
+        assert client.post("/api/admin/synthetic-review").json()["mode"] == "AI-selected"
+        model.assert_called_once_with()
+        with patch.object(pilot, "budget", demo.Budget(0)):
+            assert client.post("/api/admin/synthetic-review").status_code == 429
+        model.assert_called_once_with()
     first = create()
     assert client.get(f"/api/scans/{first}", headers=other).status_code == 404
     assert client.post(f"/api/scans/{first}/cancel", headers=other).status_code == 404
@@ -154,6 +171,24 @@ def exercise(client):
     assert result["release"]["scores"]["Code Quality"] == 96
     assert client.get(f"/api/scans/{first}/findings").json()[0]["rule"] == "F401"
     assert client.get(f"/api/scans/{first}/findings", headers=other).status_code == 404
+    report_url = f"/api/scans/{first}/intelligence"
+    update = f"/api/scans/{first}/checklist"
+    assert client.get(report_url, headers=other).status_code == 404
+    assert client.post("/api/admin/synthetic-review", headers=other).status_code == 403
+    assert (
+        client.post("/api/admin/synthetic-review", json={"prompt": "ignored"}).status_code
+        == 400
+    )
+    body = {"reference": "C-Bandit", "done": True}
+    assert client.post(update, headers=other, json=body).status_code == 404
+    assert client.post(update, json=body).status_code == 200
+    intel = client.get(report_url).json()
+    assert intel["decision"] == "INCOMPLETE" and intel["mode"] == "Deterministic"
+    assert sum(t["done"] for t in intel["tasks"]) == 1
+    assert {t["reference"] for t in intel["tasks"] if t["priority"] == "Gap"} == {
+        "C-Bandit",
+        "C-pip-audit",
+    }
     duplicate = create(first)
     next_claim = post("claim", {}, "7").json()
     next_claim.pop("version")
@@ -164,6 +199,9 @@ def exercise(client):
         post(step, {**next_claim, **extra}, "7")
     comparison = client.get(f"/api/scans/{duplicate}/comparison").json()
     assert comparison["persistent"] == 1 and comparison["deltas"] == {"Code Quality": 0}
+    later = client.get(f"/api/scans/{duplicate}/intelligence").json()
+    assert not any(t["done"] for t in later["tasks"])
+    assert any(t["change"] == "Persistent" for t in later["tasks"])
     second = create(first)
     post("claim", {}, run, 409)
     active = post("claim", {}, "4").json()

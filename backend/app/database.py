@@ -74,6 +74,7 @@ def initialize(metadata):
             "repository_info",
             "run_trace",
             "remote_jobs",
+            "task_reviews",
             "repository_requests",
         }
         metadata.create_all(

@@ -82,12 +82,13 @@ jobs:
           test "$(docker exec pg psql -U postgres -Atc 'SELECT count(*) FROM devguard_demo.execution_coverage')" = 3
           test "$(docker exec pg psql -U postgres -Atc 'SELECT count(*) FROM devguard_demo.scan_selection')" = 1
           docker exec api python -c 'from app.scanners.project_lock import trusted; assert trusted()'
-          test "$(docker exec pg psql -U postgres -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='devguard_demo' AND tablename IN ('accounts','repository_policy','admin_audit','account_restrictions','run_trace','repository_info','repository_requests','remote_jobs')")" = 8
+          test "$(docker exec pg psql -U postgres -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='devguard_demo' AND tablename IN ('accounts','repository_policy','admin_audit','account_restrictions','run_trace','repository_info','repository_requests','remote_jobs','task_reviews')")" = 9
           test "$(docker exec pg psql -U postgres -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 0
           docker exec pg createdb -U postgres dgx_queue_ci
           export DATABASE_URL="postgresql://postgres:$POSTGRES_PASSWORD@127.0.0.1:55432/dgx_queue_ci"
           docker run --rm -i --network host -e DATABASE_URL devguard-check python - --disposable-ci < backend/tests_queue.py
           test "$(docker exec pg psql -U postgres -d dgx_queue_ci -Atc 'SELECT count(*) FROM devguard_demo.remote_jobs WHERE digest IS NOT NULL AND grant_hash IS NULL')" = 2
+          test "$(docker exec pg psql -U postgres -d dgx_queue_ci -Atc 'SELECT count(*) FROM devguard_demo.task_reviews WHERE done')" = 1
       - name: Show startup diagnostics
         if: failure()
         run: docker logs api --tail 40

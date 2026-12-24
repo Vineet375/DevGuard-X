@@ -131,6 +131,11 @@ try {
   report.anonymousImport = denied.status();
   expect(report.anonymousImport).toBe(403);
   for (const label of ["Seeded", "Improved"]) {
+    if (label === "Improved")
+      await page
+        .locator(".intel")
+        .getByText("Deterministic")
+        .waitFor({ timeout: 30000 });
     await choose.click();
     await expect(page.getByLabel("GitHub URL")).toHaveCount(0);
     const started = page.waitForResponse(
@@ -146,6 +151,20 @@ try {
         r.status() === 200 &&
         !!(await r.json()).finished,
       { timeout: 90000 },
+    );
+    const storedFindings = page.waitForResponse(
+      (r) =>
+        r.url().startsWith(api + "/scans/") &&
+        r.url().endsWith("/findings") &&
+        r.status() === 200,
+      { timeout: 120000 },
+    );
+    const intelligence = page.waitForResponse(
+      (r) =>
+        r.url().startsWith(api + "/scans/") &&
+        r.url().endsWith("/intelligence") &&
+        r.status() === 200,
+      { timeout: 120000 },
     );
     await page.getByRole("button", { name: label + " scan" }).click();
     const initial = (await (await started).json()).status;
@@ -176,11 +195,60 @@ try {
     expect(executions).toHaveLength(3);
     for (const x of executions) expect(x.coverage).toBeTruthy();
     await page.locator("article table, article .empty").first().waitFor();
+    const plan = await (await intelligence).json();
+    expect(plan.scan).toBe(result.id);
+    expect(plan.mode).toBe("Deterministic");
+    expect(plan.decision).toBe(release.status);
+    const intel = page.getByRole("region", { name: "Release intelligence" });
+    await expect(intel.getByText("Deterministic")).toBeVisible();
+    const taskIds = plan.tasks.filter((t) => t.finding).map((t) => t.finding);
+    expect(taskIds.length).toBe(
+      Object.values(release.counts).reduce((a, b) => a + b, 0),
+    );
+    expect(new Set(taskIds).size).toBe(taskIds.length);
+    const evidence = await storedFindings;
+    expect(evidence.url()).toBe(api + "/scans/" + result.id + "/findings");
+    const rows = await evidence.json();
+    expect(new Set(taskIds)).toEqual(new Set(rows.map((row) => row.id)));
+    for (const row of rows) {
+      expect(plan.tasks.find((t) => t.finding === row.id)).toMatchObject({
+        scanner: row.scanner,
+        severity: row.severity,
+        rule: row.rule,
+      });
+    }
+    report.scans.at(-1).intelligence = {
+      mode: plan.mode,
+      explanation: plan.explanation,
+      decision: plan.decision,
+      findings: taskIds.length,
+      verifiedReferences: rows.length,
+      blockers: plan.tasks.filter((t) => t.priority === "P0").length,
+    };
+    if (label === "Seeded") {
+      await intel.locator("summary").filter({ hasText: "B101" }).click();
+      await expect(intel.getByText(/Use explicit validation/)).toBeVisible();
+      await intel.getByRole("button", { name: "Mark reviewed" }).click();
+      await expect(intel.getByText(/1 of .* reviewed/)).toBeVisible({
+        timeout: 30000,
+      });
+      await intel.screenshot({ path: output + "Intelligence.png" });
+      await page.setViewportSize({ width: 390, height: 844 });
+      expect(
+        await page.evaluate(() => document.body.scrollWidth),
+      ).toBeLessThanOrEqual(390);
+      await intel.screenshot({ path: output + "PlanMobile.png" });
+      await page.setViewportSize({ width: 1440, height: 980 });
+    }
     await page.screenshot({ path: output + label + ".png", fullPage: true });
     const link = page.url();
     await page.reload();
     await page.getByText("Scanner coverage").waitFor();
     if (label === "Seeded") {
+      await expect(intel.getByText(/1 of .* reviewed/)).toBeVisible({
+        timeout: 30000,
+      });
+      report.reviewPersisted = true;
       const other = await browser.newPage();
       await other.goto(link);
       await other.getByText("Record not found.").waitFor();
@@ -192,10 +260,12 @@ try {
         .filter({ hasText: "Review steps" })
         .first()
         .click();
-      await expect(page.getByText(/Use explicit validation/)).toBeVisible();
+      await expect(
+        page.locator("table").getByText(/Use explicit validation/),
+      ).toBeVisible();
       report.inlineGuidance = true;
       await page
-        .getByText(/B101 ·/)
+        .getByRole("link", { name: /B101 ·/ })
         .first()
         .click();
       await page.getByText("Show local guidance").click();
@@ -227,6 +297,9 @@ try {
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByText("synthetic/improved").first().waitFor();
+  await expect(page.locator(".intel").getByText("Deterministic")).toBeVisible({
+    timeout: 30000,
+  });
   report.mobileWidth = await page.evaluate(() => document.body.scrollWidth);
   expect(report.mobileWidth).toBeLessThanOrEqual(390);
   await page.screenshot({ path: output + "Mobile.png", fullPage: true });

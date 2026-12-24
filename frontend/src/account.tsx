@@ -1,3 +1,4 @@
+import { SyntheticPilot } from "./intelligence";
 import type { Proposal } from "./data";
 import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -706,6 +707,7 @@ function Administration({ actor }: { actor: Member }) {
     repositories: string[];
     requests?: (Proposal & { uid: string })[];
     states: Record<string, number>;
+    pilot?: boolean;
     independent?: {
       enabled: boolean;
       pending: number;
@@ -768,6 +770,7 @@ function Administration({ actor }: { actor: Member }) {
           <button onClick={data.retry}>Refresh queue</button>
         </section>
       )}
+      <SyntheticPilot enabled={!!data.data.pilot && actor.approved} />
       <h2>Accounts</h2>
       {data.data.users.map((u) => (
         <div className="panel identity" key={u.uid}>

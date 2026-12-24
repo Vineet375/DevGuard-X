@@ -234,3 +234,11 @@ class RemoteJob(Base):
     digest = Column(String(64))
     failure = Column(String)
     completed = Column(String)
+
+
+class TaskReview(Base):
+    __tablename__ = "task_reviews"
+    scan_id = Column(ForeignKey("scans.id", ondelete="CASCADE"), primary_key=True)
+    reference = Column(String(32), primary_key=True)
+    done = Column(Boolean, nullable=False)
+    updated = Column(String, nullable=False, default=now, onupdate=now)

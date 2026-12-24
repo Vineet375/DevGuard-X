@@ -18,9 +18,36 @@ test("production build, demo API and separate sessions", async ({
   await expect(page.getByText("Scanner coverage")).toBeVisible({
     timeout: 85000,
   });
+  const intel = page.getByRole("region", { name: "Release intelligence" });
+  await expect(intel.getByText("Deterministic")).toBeVisible();
+  await expect(
+    intel.getByRole("heading", { name: "Remediation plan" }),
+  ).toBeVisible();
+  await intel.getByRole("button", { name: /^P0/ }).click();
+  await intel.locator("summary").first().click();
+  await expect(intel.getByText("How to verify").first()).toBeVisible();
+  await intel.getByRole("button", { name: "Mark reviewed" }).click();
+  await expect(intel.getByText(/1 of .* reviewed/)).toBeVisible();
+  const exported = page.waitForEvent("download");
+  await intel.getByRole("button", { name: "Export TXT" }).click();
+  expect((await exported).suggestedFilename()).toMatch(
+    /^devguard-scan-\d+\.txt$/,
+  );
   const link = page.url();
   await page.reload();
   await expect(page.getByText("Scanner coverage")).toBeVisible();
+  await expect(intel.getByText(/1 of .* reviewed/)).toBeVisible();
+  await intel.locator("summary").filter({ hasText: "B101" }).first().click();
+  await expect(
+    intel.getByText("Illustrative Python · review before use").first(),
+  ).toBeVisible();
+  await intel.getByRole("button", { name: "Refresh intelligence" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(intel.getByText(/1 of .* reviewed/)).toBeVisible();
+  expect(
+    await page.evaluate(() => document.body.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.setViewportSize({ width: 1280, height: 800 });
   const other = await browser.newPage();
   await other.goto(link);
   await expect(other.getByText("Record not found.")).toBeVisible();
@@ -164,6 +191,12 @@ test("approved workspace, URL validation and sign-out", async ({ page }) => {
     await expect(page.getByText("INCOMPLETE", { exact: true })).toBeVisible();
     await expect(page.getByText(/Profile: application/)).toBeVisible();
     await expect(page.getByText("Execution history")).toBeVisible();
+    await expect(
+      page.locator(".intel").getByText(/Why incomplete/),
+    ).toBeVisible();
+    await expect(
+      page.locator(".intel").getByRole("button", { name: /Coverage gaps/ }),
+    ).toBeVisible();
     await expect(page.getByText("Dependency inventory")).toBeVisible();
     await expect(
       page.getByText("Unsupported", { exact: true }).first(),

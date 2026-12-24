@@ -1026,3 +1026,187 @@ dialog hr {
 .summary {
   padding: 0 20px 14px;
 }
+
+.intel {
+  overflow-wrap: anywhere;
+  padding: 20px;
+  border-top: 2px solid #528dfa;
+}
+.intel header,
+.itools,
+.ifilters,
+.iactions,
+.ireason {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.intel header h2,
+.itools h3 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  flex: 1 1 auto;
+}
+.intel header h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.intel header h2 svg,
+.intel a {
+  color: #8dbaff;
+}
+.intel button,
+.intel .button {
+  font-size: 12px;
+  min-height: 33px;
+  padding: 0 11px;
+}
+.imode,
+.ipri {
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  border-radius: 6px;
+  padding: 5px 9px;
+  color: #89dcd3;
+  background: #123531;
+}
+.ireason {
+  margin: 16px 0;
+  background: #152337;
+  border-radius: 10px;
+  padding: 16px 18px;
+  line-height: 1.55;
+}
+.ireason > div {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.intel small,
+.inote,
+.itools span,
+.itask summary > span:last-child {
+  color: #afc0d6;
+  font-size: 12px;
+}
+.ireason h3 {
+  font-size: 17px;
+  margin: 4px 0;
+}
+.ireason p,
+.inext,
+.ibody p {
+  color: #c7d5e7;
+  line-height: 1.6;
+  font-size: 13px;
+}
+.itools {
+  margin: 18px 0 8px;
+}
+.ifilters {
+  margin: 15px 0 10px;
+  gap: 6px;
+}
+.ifilters [aria-pressed="true"],
+.iactions [aria-pressed="true"] {
+  background: #224379;
+  border-color: #629cff;
+  color: #f2f7ff;
+}
+.itask {
+  border-top: 1px solid #2a384c;
+}
+.itask summary {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  cursor: pointer;
+  padding: 14px 0;
+  list-style: none;
+}
+.itask summary > svg {
+  width: 16px;
+  flex-shrink: 0;
+  color: var(--blue);
+}
+.itask[open] summary > svg {
+  transform: rotate(90deg);
+}
+.itask summary > span:nth-child(3) {
+  flex: 1;
+  min-width: 0;
+}
+.itask small {
+  display: block;
+  margin-top: 4px;
+}
+.ipri.P0 {
+  color: #ffa4aa;
+  background: #461f2e;
+}
+.ipri.Gap,
+.ipri.P1 {
+  color: #ffca85;
+  background: #3e3021;
+}
+.ipri.P2,
+.ipri.P3 {
+  color: #a5c7ff;
+  background: #1d3050;
+}
+.ibody {
+  padding: 2px 16px 18px 28px;
+}
+.ibody h4 {
+  font-weight: 600;
+  margin: 8px 0 2px;
+}
+.ibody pre {
+  white-space: pre-wrap;
+  background: #0b1321;
+  padding: 14px;
+  overflow-wrap: anywhere;
+  border-radius: 8px;
+}
+.iactions {
+  margin-top: 14px;
+  font-size: 13px;
+  gap: 16px;
+}
+.iactions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.iactions svg {
+  width: 14px;
+}
+.intel p[role="status"]:not(:empty) {
+  margin: 12px 0;
+  color: #73deca;
+}
+@media (max-width: 620px) {
+  .intel {
+    padding: 14px;
+  }
+  .intel header h2,
+  .itools h3 {
+    flex-basis: 100%;
+  }
+  .ireason {
+    padding: 12px;
+  }
+  .itask summary {
+    gap: 7px;
+    font-size: 12px;
+  }
+  .ibody {
+    padding: 0 0 14px;
+  }
+  .itools span {
+    flex-basis: 100%;
+  }
+}

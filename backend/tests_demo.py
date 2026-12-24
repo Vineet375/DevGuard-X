@@ -375,6 +375,7 @@ def check():
             "scans/1",
             "scans/1/findings",
             "scans/1/comparison",
+            "scans/1/intelligence",
             "scans/1/release",
             "findings/1",
         ):
@@ -384,6 +385,12 @@ def check():
             == 404
         )
         assert client.get("/api/scans", headers=other).json() == []
+        path = "/api/scans/1/checklist"
+        review = {"reference": "F-" + str(items[0]["id"]), "done": True}
+        assert client.post(path, headers=other, json=review).status_code == 404
+        assert client.post(path, headers=first, json=review).status_code == 200
+        assert client.post("/api/admin/synthetic-review", headers=first).status_code == 403
+        assert client.get("/api/scans/1/intelligence", headers=first).status_code == 200
         dashboard = client.get("/api/dashboard", headers=other)
         assert dashboard.json()["scans"] == 0 and not dashboard.json()["recent"]
         assert "no-store" in dashboard.headers["cache-control"]
