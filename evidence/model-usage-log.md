@@ -15,3 +15,5 @@ DGX-20261218-04. Codex, GPT-6 family. Exact variant, effort, reason and token us
 DGX-20261220-05 · Codex, GPT-6 family. [Available measurements and limits](metrics/DGX-20261220-05.md).
 
 DGX-20261223-05A · Codex, GPT-6 family. [Runtime and timing limits](metrics/DGX-20261223-05A.md).
+
+- DGX-20261224-06 · Runtime variant, effort and counters unavailable. See session measurements.

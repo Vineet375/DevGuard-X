@@ -16,7 +16,7 @@ from .models import (
     Scan,
     now,
 )
-from .services import snapshots
+from .services import remote_jobs, snapshots
 from .services.jobs import lock
 
 
@@ -92,6 +92,7 @@ def overview(db):
         ],
         repositories=access.names(db),
         states=states,
+        independent=remote_jobs.overview(db),
         requests=requests_for(db, review=True),
     )
 
@@ -129,6 +130,8 @@ def permission(db, uid, body):
             target.restriction.status = "suspended" if body.suspended else "revoked"
         target.approved = body.approved
         target.admin = body.admin
+        if not body.approved or not body.admin:
+            remote_jobs.revoke(db, workspace="u:" + uid)
         db.add(
             Audit(
                 actor=actor.uid,
@@ -189,6 +192,8 @@ def apply_rule(db, actor, slug, enabled):
         row = Policy(slug=current or slug)
         db.add(row)
     row.enabled = enabled
+    if not enabled:
+        remote_jobs.revoke(db, slug=slug.lower())
     db.add(Audit(actor=actor.uid, target=row.slug, action=f"enabled={enabled}"))
 
     if enabled:

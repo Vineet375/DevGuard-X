@@ -15,3 +15,5 @@ DGX-20261218-04. Shell, Git, file changes, official web references, Supabase, Re
 DGX-20261220-05 · PowerShell and Git verified changes and locks. FastAPI clients exercised authorization using disposable data. Vitest and Playwright checked the browser surface. Provider integrations distinguish deployed state from CI. See [session](sessions/DGX-20261220-05.md).
 
 DGX-20261223-05A · Chrome accessibility verified the signed-in workflow. Read-only Supabase checks independently confirmed coverage and worker timestamps. Provider state and public health verified the revision.
+
+- DGX-20261224-06 · PowerShell, Git, apply_patch, official platform documentation, GitHub and Render inspection, JWT library, Python, TypeScript, Vitest and Playwright. See session record for outcomes.

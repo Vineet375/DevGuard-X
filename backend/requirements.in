@@ -9,3 +9,4 @@ bandit>=1.8,<2
 ruff>=0.12,<1
 pip-audit>=2.9,<3
 pytest>=8,<10
+PyJWT[crypto]>=2.15.1,<3

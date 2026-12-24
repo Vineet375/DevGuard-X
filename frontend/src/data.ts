@@ -16,6 +16,15 @@ export interface Proposal {
   decided: string | null;
 }
 export interface Scan {
+  remote?: {
+    attempt: number;
+    scanner_version: string;
+    expires: string;
+    claimed: string | null;
+    failure: string | null;
+    digest: string | null;
+    revision: string;
+  } | null;
   trace?: {
     github_id: string | null;
     environment: string;
@@ -117,6 +126,7 @@ export interface Health {
   ai: boolean;
   accounts?: boolean;
   profiles?: boolean;
+  independent?: boolean;
   mode: "local" | "demo";
   status: "ok";
 }
@@ -196,6 +206,7 @@ export const active = (s: Scan) =>
   [
     "Pending",
     "Queued",
+    "Claimed",
     "Preparing",
     "Running",
     "Analyzing",
@@ -270,5 +281,18 @@ export function useData<T>(path: string, poll?: (data: T) => boolean) {
   return {
     ...(state.path === path ? state : {}),
     retry: () => reload((x) => x + 1),
+  };
+}
+
+export function timings(s: Scan) {
+  const began = s.trace?.events.find((e) =>
+    ["Claimed", "Preparing"].includes(e.state),
+  )?.at;
+  const elapsed = (start: string, end: string) =>
+    ((Date.parse(end) - Date.parse(start)) / 1000).toFixed(1) + " s";
+  const until = began || s.finished;
+  return {
+    queue: until ? elapsed(s.started, until) : null,
+    processing: began && s.finished ? elapsed(began, s.finished) : null,
   };
 }

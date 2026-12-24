@@ -73,6 +73,7 @@ def initialize(metadata):
             "account_restrictions",
             "repository_info",
             "run_trace",
+            "remote_jobs",
             "repository_requests",
         }
         metadata.create_all(

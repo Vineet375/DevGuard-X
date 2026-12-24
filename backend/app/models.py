@@ -76,6 +76,7 @@ class Scan(Base):
     finished = Column(String)
     error = Column(String)
     files = Column(Integer, default=0)
+    remote = relationship("RemoteJob", uselist=False, passive_deletes="all")
     trace = relationship("RunTrace", uselist=False, passive_deletes="all", lazy="joined")
     selection = relationship(
         "Selection", uselist=False, passive_deletes="all", lazy="joined"
@@ -214,3 +215,22 @@ class RepositoryRequest(Base):
     status = Column(String(12), default="Pending", nullable=False)
     created = Column(String, default=now, nullable=False)
     decided = Column(String)
+
+
+class RemoteJob(Base):
+    __tablename__ = "remote_jobs"
+    scan_id = Column(ForeignKey("scans.id", ondelete="CASCADE"), primary_key=True)
+    job = Column(String(32), unique=True, nullable=False)
+    workspace = Column(String(64), nullable=False)
+    binding = Column(JSON, nullable=False)
+    revision = Column(String(40), nullable=False)
+    run = Column(String(32), unique=True)
+    grant_hash = Column(String(64))
+    claimed = Column(String)
+    expires = Column(String, nullable=False)
+    attempt = Column(Integer, nullable=False)
+    scanner_version = Column(String, nullable=False)
+    manifest = Column(JSON)
+    digest = Column(String(64))
+    failure = Column(String)
+    completed = Column(String)

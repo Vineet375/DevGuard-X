@@ -145,11 +145,12 @@ function App() {
     repeat?: number,
     profile?: Profile,
     revision?: Revision,
+    independent = false,
   ) {
     const query = repeat
       ? "?repeat=" + repeat
       : profile
-        ? "?profile=" + profile
+        ? "?profile=" + profile + (independent ? "&independent=true" : "")
         : "";
     const s = await api<Scan>(
       "/repositories/" + id + "/scans" + query,
@@ -163,8 +164,9 @@ function App() {
     repeat?: number,
     profile?: Profile,
     revision?: Revision,
+    independent = false,
   ) {
-    if (!busy) action(() => scan(id, repeat, profile, revision));
+    if (!busy) action(() => scan(id, repeat, profile, revision, independent));
   }
   function add() {
     setQuota("");
@@ -365,7 +367,17 @@ function App() {
               <Route
                 path="/repositories/:id"
                 element={
-                  <Repository start={start} profiles={!!health.data.profiles} />
+                  <Repository
+                    independent={
+                      !!(
+                        session.user?.admin &&
+                        session.user.approved &&
+                        health.data.independent
+                      )
+                    }
+                    start={start}
+                    profiles={!!health.data.profiles}
+                  />
                 }
               />
               <Route path="/scans/:id" element={<Results start={start} />} />

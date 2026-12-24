@@ -27,6 +27,7 @@ import {
 } from "./components";
 import {
   active,
+  timings,
   api,
   date,
   type Finding,
@@ -43,6 +44,7 @@ export type Start = (
   repeat?: number,
   profile?: Profile,
   revision?: Revision,
+  independent?: boolean,
 ) => void;
 export function Repositories({
   add,
@@ -184,7 +186,9 @@ export function Repositories({
 export function Repository({
   start,
   profiles,
+  independent,
 }: {
+  independent: boolean;
   start: Start;
   profiles: boolean;
 }) {
@@ -311,6 +315,31 @@ export function Repository({
               />
             </label>
           </div>
+          {independent && r.slug.toLowerCase() === "pallets/markupsafe" && (
+            <div className="actions">
+              <button
+                disabled={invalid || !!(r.latest && active(r.latest))}
+                onClick={() =>
+                  start(
+                    r.id,
+                    undefined,
+                    profile,
+                    {
+                      branch: branch || undefined,
+                      commit: commit || undefined,
+                    },
+                    true,
+                  )
+                }
+              >
+                Queue independent scan
+              </button>
+              <span>
+                Administrator pilot · Requires manual GitHub dispatch within 15
+                minutes. Uses the branch and commit above.
+              </span>
+            </div>
+          )}
           {invalid ? (
             <p role="alert">Enter the full 40-character hexadecimal SHA.</p>
           ) : (
@@ -413,9 +442,21 @@ export function Results({
 }) {
   const { id } = useParams();
   const state = useData<Scan>("/scans/" + id, active);
+  const [error, setError] = useState("");
+  async function cancel() {
+    setError("");
+    try {
+      await api("/scans/" + id + "/cancel", "POST");
+      state.retry();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
   if (!state.data) return <Load state={state} />;
   const s = state.data,
     r = s.release;
+  const time = timings(s);
+  const exhausted = !!s.remote?.failure && s.remote.attempt >= 2;
   return (
     <>
       <Heading
@@ -428,11 +469,17 @@ export function Results({
         </Link>
         <button
           className="primary"
-          disabled={active(s)}
+          disabled={active(s) || exhausted}
           onClick={() => start(s.repo_id, s.id)}
         >
           <RefreshCw />
-          Repeat scan
+          {s.remote
+            ? exhausted
+              ? "Retry limit reached"
+              : s.remote.failure
+                ? "Retry independently"
+                : "Repeat independently"
+            : "Repeat scan"}
         </button>
       </Heading>
       <div className="panel info">
@@ -458,6 +505,49 @@ export function Results({
             {s.trace.environment}
             {s.trace.github_id && " · GitHub #" + s.trace.github_id}
           </p>
+          {time.queue && (
+            <p>
+              Queued for {time.queue}
+              {time.processing && " · Processing " + time.processing}
+            </p>
+          )}
+          {s.remote && (
+            <>
+              <p>
+                Attempt {s.remote.attempt} of 2 · Ruff{" "}
+                {s.remote.scanner_version}{" "}
+                {s.remote.digest && (
+                  <>
+                    · Result SHA-256{" "}
+                    <code title={s.remote.digest}>
+                      {s.remote.digest.slice(0, 12)}
+                    </code>
+                  </>
+                )}
+              </p>
+              {active(s) && (
+                <>
+                  <p>
+                    {s.remote.claimed
+                      ? "Worker lease ends"
+                      : "Run Independent quality on main in GitHub Actions by"}{" "}
+                    {new Date(s.remote.expires).toLocaleTimeString()}.
+                    Cancellation discards results. Work already underway may
+                    finish offline.
+                  </p>
+                  <button onClick={cancel}>Cancel independent scan</button>
+                </>
+              )}
+              {error && <p role="alert">{error}</p>}
+              {s.remote.failure && !exhausted && (
+                <p>
+                  Only the latest failed or cancelled job can be retried once.
+                  Each retry requires a new workflow dispatch and counts toward
+                  your quota.
+                </p>
+              )}
+            </>
+          )}
           <ol className="timeline">
             {s.trace.events.map((e) => (
               <li key={e.state}>

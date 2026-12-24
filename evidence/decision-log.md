@@ -15,3 +15,5 @@ DGX-20261218-04. Use Supabase Auth and session checks, an explicit UUID administ
 DGX-20261220-05 · Keep imported source in the existing bounded worker. Public workflow inputs or artifacts could disclose workspace results. Strengthen CI archive binding separately. Require branch ancestry for older revisions, measured category coverage and matching branch identities for comparison. See [execution boundaries](../docs/scanner-execution.md).
 
 DGX-20261223-05A · Retained public Playwright screenshots and selected scan fields, excluding account screens. Checked history before the one authorized live scan to prevent duplicate work.
+
+- DGX-20261224-06 · Manual owner workflow with request-bound OIDC and a one-use claim. No dispatch credential. Limit admission to approved hosted administrators and MarkupSafe.

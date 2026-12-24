@@ -84,7 +84,21 @@ class Summary(Record):
     release: Assessment | None
 
 
+class Provenance(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    job: str
+    revision: str
+    claimed: str | None
+    expires: str
+    attempt: int
+    scanner_version: str
+    digest: str | None
+    failure: str | None
+    completed: str | None
+
+
 class Result(Summary):
+    remote: Provenance | None
     trace: Trace | None
     executions: list[Execution]
 

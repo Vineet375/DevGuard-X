@@ -43,3 +43,5 @@
 - [Verified production API, initial acceptance and metadata quota](sessions/DGX-20261220-05.md#production-quota-diagnosis-and-resilience).
 
 - [DGX-20261223-05A](sessions/DGX-20261223-05A.md) completes the Master Prompt 05 production review across the eight stages. [Acceptance matrix and public screenshots](deployment/DGX-20261220-05/README.md).
+
+- [DGX-20261224-06](sessions/DGX-20261224-06.md) tracks all eight stages for independent quality jobs. [Request](prompts/DGX-20261224-06.md), [authorization](prompts/DGX-20261224-06-steering.md), [responses](responses/DGX-20261224-06.md), [metrics](metrics/DGX-20261224-06.md).

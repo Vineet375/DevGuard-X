@@ -25,3 +25,5 @@ Seeded demo returned two Bandit, one Ruff and five distinct pip-audit findings. 
 [Quota and snapshot follow-up](../sessions/DGX-20261220-05.md#production-quota-diagnosis-and-resilience) · 110 Python tests, 16 frontend tests and seven local browser workflows.
 
 [Online verification](../deployment/DGX-20261220-05/README.md) · Public 74 BLOCKED and 100 PASSED. MarkupSafe quality 100, release INCOMPLETE.
+
+- DGX-20261224-06 · 152 pytest, 18 frontend and seven browser tests passed locally. See the session for the corrected ZIP case and remaining hosted checks.

@@ -17,6 +17,7 @@ lock = Lock()
 ACTIVE = (
     "Pending",
     "Queued",
+    "Claimed",
     "Preparing",
     "Running",
     "Downloading",
@@ -80,7 +81,12 @@ def process(scan_id):
     try:
         with lock, Session.begin() as db:
             scan = db.get(Scan, scan_id)
-            if not scan or scan.status not in ("Queued", "Pending") or scan.finished:
+            if (
+                not scan
+                or scan.remote
+                or scan.status not in ("Queued", "Pending")
+                or scan.finished
+            ):
                 return
             transition(scan, "Preparing")
             repo = db.get(Repository, scan.repo_id)

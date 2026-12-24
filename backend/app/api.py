@@ -19,7 +19,7 @@ from .models import (
     Session,
     now,
 )
-from .services import jobs
+from .services import jobs, remote_jobs
 from .services import snapshots as source
 from .services.explain import explain
 from .services.policy import PENALTIES, WEIGHTS, complete
@@ -66,6 +66,7 @@ def health():
         status="ok",
         accounts=bool(identity.publishable()),
         profiles=True,
+        independent=remote_jobs.enabled(),
         revision=core.REVISION,
         mode=core.MODE,
         ai=core.AI,
@@ -234,9 +235,14 @@ def start(
     revision: s.Revision | None = None,
     repeat: int | None = None,
     profile: Profile | None = None,
+    independent: bool = False,
 ) -> s.Summary:
     repo = get(db, Repository, id)
     check_idle(db, id)
+    if independent:
+        identity.member(db, admin=True, scan=True)
+        if not remote_jobs.enabled() or repo.slug.lower() != remote_jobs.PILOT:
+            raise HTTPException(403, "Independent scanning unavailable.")
     saved = bool(revision and revision.saved)
     if revision and not saved and revision.branch is None and revision.commit is None:
         revision = None
@@ -275,11 +281,15 @@ def start(
         check_idle(db, id)
         if core.DEMO:
             demo.budget_scan(db, repo)
+        old = None
         github_id = None
         if repeat is not None:
             old = get(db, Scan, repeat)
             if old.repo_id != id:
                 raise HTTPException(422, "Scan belongs to a different repository.")
+            if independent and not old.remote:
+                raise HTTPException(422, "Repeat preserves its worker.")
+            independent = bool(old.remote)
             github_id = old.trace.github_id if old.trace else None
             branch, sha = old.branch, old.sha
             profile = old.selection.profile if old.selection else "full"
@@ -301,7 +311,9 @@ def start(
                 repo.info = RepositoryInfo()
             repo.info.details = details
             repo.branch, repo.sha = branch, sha
-        if not jobs.slots.acquire(False):
+        if db.scalar(
+            select(func.count(Scan.id)).where(Scan.status.in_(jobs.ACTIVE))
+        ) >= 4 or (not independent and not jobs.slots.acquire(False)):
             raise HTTPException(429, "Scan queue full. Retry later.")
         try:
             queued = now()
@@ -318,9 +330,13 @@ def start(
                 sha=sha,
                 selection=Selection(profile=profile or "full", config=CONFIG),
             )
+            if independent:
+                remote_jobs.enqueue(db, scan, repo, old)
             db.add(scan)
             db.commit()
             dto = s.Summary.model_validate(scan)
+            if independent:
+                return dto
             try:
                 jobs.worker.submit(jobs.process, scan.id)
             except RuntimeError:
@@ -329,8 +345,16 @@ def start(
                 raise HTTPException(503, "Scan dispatch failed.") from None
             return dto
         except Exception:
-            jobs.slots.release()
+            if not independent:
+                jobs.slots.release()
             raise
+
+
+@router.post("/scans/{id}/cancel")
+def cancel(id: int, db: DB) -> s.Result:
+    with jobs.lock:
+        db.expire_all()
+        return remote_jobs.cancel(db, get(db, Scan, id))
 
 
 @router.get("/scans")

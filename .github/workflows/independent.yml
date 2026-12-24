@@ -1,0 +1,23 @@
+name: Independent quality
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: independent-quality
+  cancel-in-progress: false
+jobs:
+  quality:
+    if: github.repository == 'Vineet375/DevGuard-X' && github.ref == 'refs/heads/main' && github.actor == 'Vineet375' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build trusted scanner
+        run: docker build -f backend/Dockerfile -t dgx-quality .
+      - name: Claim and process one job
+        run: python3 -I scripts/independent_worker.py

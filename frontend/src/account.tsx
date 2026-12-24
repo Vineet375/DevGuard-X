@@ -706,6 +706,16 @@ function Administration({ actor }: { actor: Member }) {
     repositories: string[];
     requests?: (Proposal & { uid: string })[];
     states: Record<string, number>;
+    independent?: {
+      enabled: boolean;
+      pending: number;
+      active: number;
+      completed: number;
+      failed: number;
+      cancelled: number;
+      expired: number;
+      recent: { at: string; reason: string }[];
+    };
   }>("/admin");
   const [error, setError] = useState("");
   const [busy, wait] = useState(false);
@@ -722,6 +732,7 @@ function Administration({ actor }: { actor: Member }) {
     }
   }
   if (!data.data) return <p>{data.error || "Loading access policy…"}</p>;
+  const q = data.data.independent;
   return (
     <section className="management">
       <h1>Access management</h1>
@@ -732,6 +743,31 @@ function Administration({ actor }: { actor: Member }) {
           .join(" · ") || "No scans"}
       </p>
       {error && <p role="alert">{error}</p>}
+      {q && (
+        <section className="panel prose">
+          <h2>Independent queue</h2>
+          <p>
+            {!q.enabled
+              ? "Worker disabled"
+              : q.active
+                ? "Active worker lease"
+                : q.pending
+                  ? "Waiting for manual GitHub dispatch"
+                  : "Manual dispatch · No active lease"}
+          </p>
+          <p>
+            Pending {q.pending} · Active {q.active} · Completed including
+            partial {q.completed} · Failed or interrupted {q.failed} · Expired
+            leases {q.expired} · Cancelled {q.cancelled}
+          </p>
+          {q.recent.map((event) => (
+            <p key={event.at}>
+              {new Date(event.at).toLocaleString()} · {event.reason}
+            </p>
+          ))}
+          <button onClick={data.retry}>Refresh queue</button>
+        </section>
+      )}
       <h2>Accounts</h2>
       {data.data.users.map((u) => (
         <div className="panel identity" key={u.uid}>
