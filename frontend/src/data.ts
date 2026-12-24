@@ -130,6 +130,16 @@ export interface Health {
   mode: "local" | "demo";
   status: "ok";
 }
+class TemporaryReadFailure extends Error {}
+
+export function retryDelay(path: string, attempt: number, error: unknown) {
+  return error instanceof TemporaryReadFailure &&
+    /^\/(?:repositories|scans)(?:[/?]|$)/.test(path) &&
+    attempt < 2
+    ? 2000 * 2 ** attempt
+    : null;
+}
+
 let demoMode = false;
 let accessToken = "";
 export function bindSession(token: string) {
@@ -159,11 +169,12 @@ export async function api<T>(
       signal: AbortSignal.timeout(path === "/health" ? 90000 : 60000),
     });
   } catch (e) {
+    const Failure = method === "GET" ? TemporaryReadFailure : Error;
     if ((e as Error).name === "TimeoutError")
-      throw Error(
+      throw new Failure(
         "API request timed out. The service may be starting. Retry shortly.",
       );
-    throw Error(
+    throw new Failure(
       "Cannot reach the API. Check the backend address, service status and allowed frontend origin.",
     );
   }
@@ -174,6 +185,10 @@ export async function api<T>(
     headers.get("Authorization") === "Bearer " + accessToken
   )
     window.dispatchEvent(new Event("account-expired"));
+  if (method === "GET" && [502, 503, 504].includes(res.status))
+    throw new TemporaryReadFailure(
+      "The service is temporarily unavailable. Retry shortly.",
+    );
   if (res.status === 204) return undefined as T;
   let data;
   try {
@@ -256,22 +271,55 @@ export function filter(
   );
 }
 export function useData<T>(path: string, poll?: (data: T) => boolean) {
-  const [state, set] = useState<{ data?: T; error?: string; path: string }>({
+  const [state, set] = useState<{
+    data?: T;
+    error?: string;
+    retrying?: boolean;
+    path: string;
+  }>({
     path,
   });
   const [tick, reload] = useState(0);
   useEffect(() => {
     let live = true,
-      timer: number;
-    const load = () =>
+      timer: number,
+      failures = 0;
+    const load = () => {
+      const session = accessToken;
       api<T>(path)
         .then((data) => {
           if (live) {
+            failures = 0;
             set({ data, path });
-            if (poll?.(data)) timer = window.setTimeout(load, 1200);
+            if (poll?.(data))
+              timer = window.setTimeout(
+                load,
+                path.startsWith("/scans/") &&
+                  (data as Scan)?.status === "Queued"
+                  ? 4000
+                  : 1200,
+              );
           }
         })
-        .catch((e) => live && set({ error: e.message, path }));
+        .catch((e) => {
+          if (!live) return;
+          const delay = retryDelay(path, failures, e);
+          if (delay === null || session !== accessToken) {
+            set({ error: e.message, path });
+            return;
+          }
+          failures++;
+          set({ path, retrying: true });
+          timer = window.setTimeout(() => {
+            if (session === accessToken) load();
+            else
+              set({
+                path,
+                error: "Session changed. Refresh to load this view.",
+              });
+          }, delay);
+        });
+    };
     load();
     return () => {
       live = false;

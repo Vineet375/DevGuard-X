@@ -21,3 +21,9 @@ The administrator workspace showed both existing approved imports. The owner man
 | Failure scope | No live retry required. Signed replay, workspace substitution, expiry, revocation, failure and retry used disposable accounts only |
 
 The signed-in timeline was inspected in Chrome. Its screenshot contains private workspace and browser context and was kept outside public artifacts. The public screenshots above are original production demo captures. No private reports or account identifiers were exported.
+
+## Verified CI-gated automatic deployment
+
+The owner disabled native deployment on the existing service and privately configured the hook secret and repository variable. Confirmed the service reported off. [Release gate commit](https://github.com/Vineet375/DevGuard-X/commit/3d83f2293226b55f1871b13689ef1464f1de07cb) synchronized on main after staged and outgoing review. [Verify 51651071671](https://github.com/Vineet375/DevGuard-X/actions/runs/51651071671) passed all five jobs. The API stayed on the preceding revision while local, evidence, isolated-quality and demo-container ran. Only after these passed did the render job execute. Native selection skipped. Passing-tip deployment, revision verification and both unauthorized worker checks passed.
+
+Render recorded deploy_hook and live for 3d83f2293226b55f1871b13689ef1464f1de07cb. An independent Invoke-RestMethod GET of /api/health matched that SHA with status ok, demo, AI off and accounts, profiles and independent true. Vercel production was READY at the same SHA. The earlier private scan remained terminal with a stored result across deployment. No manual Render trigger was used for this revision. The independent scanner itself still requires the owner's manual GitHub dispatch.

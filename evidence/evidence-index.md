@@ -49,3 +49,7 @@
 - [Independent workflow verification and delivery](sessions/DGX-20261224-06.md#release-checks).
 
 - [DGX-20261225-06A](sessions/DGX-20261225-06A.md) continues all eight stages with [production acceptance](deployment/DGX-20261224-06/README.md), [owner steering](prompts/DGX-20261225-06A.md), [responses](responses/DGX-20261225-06A.md) and [measurements](metrics/DGX-20261225-06A.md).
+
+- [First verified hook delivery](deployment/DGX-20261224-06/README.md#verified-ci-gated-automatic-deployment) records the passing main check, Render trigger, health, worker rejection and production alias.
+
+- [Cold-start read recovery and eighth browser regression](sessions/DGX-20261225-06A.md#read-recovery-after-cold-start).

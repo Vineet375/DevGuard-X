@@ -68,3 +68,7 @@ In Add repository an administrator can check GitHub's [core allowance](https://d
 ### Independent workflow rollout
 
 Allow owner dispatch on official main only. Keep workflow permissions scoped to contents read and OIDC issuance. Ensure Render allows the fixed GitHub signing-key endpoint. The additive migration creates remote_jobs in the private schema with RLS and revoked browser grants. Confirm the exact API revision and independent health flag before dispatch. A newer main cannot authenticate to an older API, including after documentation changes. Batch evidence with meaningful milestones and avoid automated evidence commits. Preserve existing tables during rollback. Disable the workflow to stop dispatch, cancel queued work, then deploy a verified build with independent admission disabled if needed.
+
+## Read recovery
+
+Scan and repository views retry connection errors, timeouts and HTTP 502, 503 or 504 at most twice after two and four seconds. A session change cancels the pending retry. Permission errors, quota responses and writes receive no automatic retry. If a start request times out, check history before starting again. The scan detail view polls every four seconds while queued and every 1.2 seconds during active processing, plus request latency.

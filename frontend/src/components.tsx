@@ -28,8 +28,10 @@ import {
 export function Load({
   state,
 }: {
-  state: { error?: string; retry: () => void };
+  state: { error?: string; retrying?: boolean; retry: () => void };
 }) {
+  if (state.retrying)
+    return <p role="status">Connection interrupted. Retrying the read…</p>;
   return state.error ? (
     <div className="panel empty">
       <h3>Couldn’t load data</h3>

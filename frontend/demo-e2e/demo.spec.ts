@@ -311,3 +311,36 @@ test("access refresh follows admin approval, revocation and suspension", async (
   );
   await admin.close();
 });
+
+test("scan reads recover twice without repeating writes or permission failures", async ({
+  page,
+}) => {
+  let reads = 0,
+    writes = 0;
+  page.on("request", (req) => {
+    if (req.method() === "POST" && req.url().includes("/api/")) writes++;
+  });
+  await page.route("**/api/scans/987654", (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    reads++;
+    if (reads === 1) return route.abort("connectionreset");
+    if (reads === 2)
+      return route.fulfill({ status: 503, json: { detail: "Waking up" } });
+    return route.fulfill({
+      status: 403,
+      json: { detail: "Test permission denied." },
+    });
+  });
+  await page.goto("/scans/987654");
+  await expect(
+    page.getByText("Connection interrupted. Retrying the read…"),
+  ).toBeVisible();
+  await expect(page.getByText("Test permission denied.")).toBeVisible({
+    timeout: 20000,
+  });
+  expect(reads).toBe(3);
+  await page.reload();
+  await expect(page.getByText("Test permission denied.")).toBeVisible();
+  expect(reads).toBe(4);
+  expect(writes).toBe(0);
+});
