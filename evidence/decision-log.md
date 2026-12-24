@@ -17,3 +17,5 @@ DGX-20261220-05 · Keep imported source in the existing bounded worker. Public w
 DGX-20261223-05A · Retained public Playwright screenshots and selected scan fields, excluding account screens. Checked history before the one authorized live scan to prevent duplicate work.
 
 - DGX-20261224-06 · Manual owner workflow with request-bound OIDC and a one-use claim. No dispatch credential. Limit admission to approved hosted administrators and MarkupSafe.
+
+- DGX-20261225-06A · Kept private browser context out of public evidence. Switched to owner-configured CI hook after native deployment failed to start.

@@ -131,13 +131,22 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_SHA" = "$(gh api repos/Vineet375/DevGuard-X/commits/main --jq .sha)"
-          [[ "$HOOK" == https://api.render.com/deploy/srv-dchus5hksfps73aiuc1g\?key=* ]]
+          [[ "$HOOK" =~ ^https://api\.render\.com/deploy/srv-dchus5hksfps73aiuc1g\?key=[A-Za-z0-9_-]+$ ]]
           curl --fail --silent --max-time 20 -X POST "${HOOK}&ref=${GITHUB_SHA}" -o /dev/null
       - name: Verify deployed revision
         if: vars.DGX_RENDER_HOOK_ENABLED == 'true'
         run: |
+          set -euo pipefail
           for i in {1..35}; do
-            if curl --silent --fail --max-time 10 https://devguard-x-api.onrender.com/api/health | jq -e --arg sha "$GITHUB_SHA" '.revision==$sha and .mode=="demo" and .status=="ok" and .ai==false' >/dev/null; then exit 0; fi
+            if curl --silent --fail --max-time 10 https://devguard-x-api.onrender.com/api/health | jq -e --arg sha "$GITHUB_SHA" '.revision==$sha and .mode=="demo" and .status=="ok" and .ai==false and .accounts==true and .profiles==true and .independent==true' >/dev/null; then exit 0; fi
             sleep 12
           done
           exit 1
+      - name: Check that the worker requires authentication
+        if: vars.DGX_RENDER_HOOK_ENABLED == 'true'
+        run: |
+          set -euo pipefail
+          for action in claim finish; do
+            status="$(curl --silent --max-time 20 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' "https://devguard-x-api.onrender.com/api/worker/$action")"
+            test "$status" = 401
+          done

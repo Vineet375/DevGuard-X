@@ -27,3 +27,5 @@ Seeded demo returned two Bandit, one Ruff and five distinct pip-audit findings. 
 [Online verification](../deployment/DGX-20261220-05/README.md) · Public 74 BLOCKED and 100 PASSED. MarkupSafe quality 100, release INCOMPLETE.
 
 - DGX-20261224-06 · 152 pytest, 18 frontend and seven browser tests passed locally. See the session for the corrected ZIP case and remaining hosted checks.
+
+- DGX-20261225-06A · Live independent Ruff completed 12/12. Overall remained INCOMPLETE. Production demo blocked seeded at 74 and passed improved at 100.

@@ -17,3 +17,5 @@ DGX-20261220-05 · PowerShell and Git verified changes and locks. FastAPI client
 DGX-20261223-05A · Chrome accessibility verified the signed-in workflow. Read-only Supabase checks independently confirmed coverage and worker timestamps. Provider state and public health verified the revision.
 
 - DGX-20261224-06 · PowerShell, Git, apply_patch, official platform documentation, GitHub and Render inspection, JWT library, Python, TypeScript, Vitest and Playwright. See session record for outcomes.
+
+- DGX-20261225-06A · Chrome accessibility and visual inspection, GitHub Actions, Render and Vercel checks, private read-only PostgreSQL verification and production Playwright evidence.
