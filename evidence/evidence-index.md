@@ -55,3 +55,5 @@
 - [Cold-start read recovery and eighth browser regression](sessions/DGX-20261225-06A.md#read-recovery-after-cold-start).
 
 - [DGX-20261225-07](sessions/DGX-20261225-07.md) covers all eight stages for release intelligence. [Prompt](prompts/DGX-20261225-07.md), [approvals](prompts/DGX-20261225-07-steering.md), [responses](responses/DGX-20261225-07.md) and [fixture evaluation](metrics/DGX-20261225-07.md).
+
+- [DGX-20261225-07A](sessions/DGX-20261225-07A.md) completes [production acceptance](deployment/DGX-20261225-07/README.md) with public screenshots, signed-in coverage checks, [application token and latency measurements](metrics/DGX-20261225-07A.md) and delivery automation.
