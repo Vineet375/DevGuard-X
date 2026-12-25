@@ -19,7 +19,7 @@ from .models import (
     Session,
     now,
 )
-from .services import comparison, intelligence, jobs, pilot, remote_jobs
+from .services import comparison, intelligence, jobs, pilot, remote_jobs, reports
 from .services import snapshots as source
 from .services.explain import explain
 from .services.policy import PENALTIES, WEIGHTS
@@ -210,10 +210,18 @@ def import_repository(body: s.Import, db: Session) -> s.Repo:
 
 @router.get("/repositories")
 def repositories(db: DB) -> list[s.Repo]:
-    return [
-        repo_view(db, r)
-        for r in db.scalars(demo.visible(db, Repository).order_by(Repository.id.desc()))
-    ]
+    repos = list(db.scalars(demo.visible(db, Repository).order_by(Repository.id.desc())))
+    if not repos:
+        return []
+    ids = demo.visible(db, Scan).with_only_columns(func.max(Scan.id)).group_by(Scan.repo_id)
+    query = select(Scan).where(Scan.id.in_(ids)).options(selectinload(Scan.release))
+    latest = {scan.repo_id: s.Summary.model_validate(scan) for scan in db.scalars(query)}
+    items = []
+    for repo in repos:
+        dto = s.Repo.model_validate(repo)
+        dto.latest = latest.get(repo.id)
+        items.append(dto)
+    return items
 
 
 @router.get("/repositories/{id}")
@@ -450,3 +458,8 @@ def review_task(id: int, body: intelligence.Review, db: DB):
     with jobs.lock:
         db.expire_all()
         return intelligence.update(db, get(db, Scan, id), body)
+
+
+@router.post("/scans/{id}/report")
+def release_report(id: int, policy: reports.Policy, db: DB):
+    return reports.build(db, get(db, Scan, id), policy)

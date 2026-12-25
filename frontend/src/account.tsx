@@ -548,10 +548,12 @@ export function AccountPage({ session: s }: { session: State }) {
           )}
         </p>
       )}
-      {verify && (
+      {(verify || p === "/register" || p === "/forgot") && (
         <small>
           Delivery is limited to project team addresses while the default email
-          service is in use. The project can send two emails per hour.
+          service is in use.{" "}
+          <Link to="/">Try the public demo without email</Link>. Use a long,
+          unique password for your account.
         </small>
       )}
       <form

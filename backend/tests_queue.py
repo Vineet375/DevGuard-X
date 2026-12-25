@@ -174,6 +174,17 @@ def exercise(client):
     report_url = f"/api/scans/{first}/intelligence"
     update = f"/api/scans/{first}/checklist"
     assert client.get(report_url, headers=other).status_code == 404
+    export = f"/api/scans/{first}/report"
+    assert client.post(export, headers=other, json={}).status_code == 404
+    full = client.post(export, json={}).json()["report"]
+    quality = client.post(export, json={"template": "quality", "minimum": 0}).json()[
+        "report"
+    ]
+    assert full["gate"]["outcome"] == "INCOMPLETE"
+    assert (
+        quality["gate"]["outcome"] == "PASSED"
+        and quality["release"]["decision"] == "INCOMPLETE"
+    )
     assert client.post("/api/admin/synthetic-review", headers=other).status_code == 403
     assert (
         client.post("/api/admin/synthetic-review", json={"prompt": "ignored"}).status_code

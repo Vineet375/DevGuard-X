@@ -35,6 +35,16 @@ jobs:
       - run: python -m pip install -r backend/requirements.txt
       - run: python -m pip check
       - run: python -m pytest backend/tests -q
+      - name: Demonstrate a passing and a blocking fixture gate
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          python -m app.gate improved > "$RUNNER_TEMP/improved.json"
+          status=0
+          python -m app.gate seeded > "$RUNNER_TEMP/seeded.json" || status=$?
+          test "$status" = 1
+          jq -e '.report.gate.outcome=="PASSED" and .report.release.decision=="PASSED"' "$RUNNER_TEMP/improved.json"
+          jq -e '.report.gate.outcome=="BLOCKED" and .report.release.decision=="BLOCKED"' "$RUNNER_TEMP/seeded.json"
       - run: ruff check backend scripts
       - run: ruff format --check backend scripts
       - run: npm ci
@@ -76,7 +86,13 @@ jobs:
           }
           ready
           python3 scripts/container_check.py
-          docker restart api
+          docker stop api
+          docker restart pg
+          for i in {1..40}; do
+            if docker exec pg pg_isready -h 127.0.0.1 -U postgres; then break; fi
+            sleep 1
+          done
+          docker start api
           ready
           test "$(docker exec pg psql -U postgres -Atc 'SELECT count(*) FROM devguard_demo.scans')" = 1
           test "$(docker exec pg psql -U postgres -Atc 'SELECT count(*) FROM devguard_demo.execution_coverage')" = 3
@@ -156,7 +172,7 @@ jobs:
         run: |
           set -euo pipefail
           api=https://devguard-x-api.onrender.com/api
-          for path in scans/1/intelligence scans/1/checklist admin/synthetic-review; do
+          for path in scans/1/intelligence scans/1/checklist scans/1/report admin/synthetic-review; do
             method=POST
             if [[ "$path" == scans/1/intelligence ]]; then method=GET; fi
             status="$(curl --silent --max-time 20 -o /dev/null -w '%{http_code}' -X "$method" "$api/$path")"

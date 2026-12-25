@@ -85,6 +85,9 @@ async def guard(request: Request, call_next):
             response = await call_next(request)
         if core.DEMO:
             response.headers["Cache-Control"] = "private, no-store"
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers["X-Frame-Options"] = "DENY"
         return response
     except TimeoutError:
         return error(504, "Request timed out.")

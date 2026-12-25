@@ -76,3 +76,7 @@ Playwright needs local Chrome and free ports 5173 and 8000 for the original work
 See [architecture](docs/architecture.md), [threat model](docs/threat-model.md), [roadmap](docs/implementation-roadmap.md) and [evidence](evidence/README.md). No passing assessment guarantees safety.
 
 **GitHub rate limits** · Administrators can check the current allowance from Add repository. Use Scan saved on a previous import to analyze the displayed snapshot without a new branch lookup. It will not refresh the branch. See [deployment guidance](docs/deployment.md#shared-github-quota).
+
+## Release gates and evidence exports
+
+On a finished scan open **Report & gate**. Choose Standard quality, Strict security or Quality only. Generate the snapshot, then download JSON or text or print to PDF. A quality-only result cannot approve a release. See [gate options, exit codes and JSON verification](docs/reports.md). In the backend directory, run `python -m app.gate improved` or `python -m app.gate seeded` with the virtual environment active.

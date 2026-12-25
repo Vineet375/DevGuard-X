@@ -437,9 +437,11 @@ export function HistoryPage({
 export function Results({
   start,
   release = false,
+  next,
 }: {
   start: Start;
   release?: boolean;
+  next?: () => void;
 }) {
   const { id } = useParams();
   const state = useData<Scan>("/scans/" + id, active);
@@ -468,6 +470,12 @@ export function Results({
           <FolderGit2 />
           Repository
         </Link>
+        {r && (
+          <Link className="button reportLink" to={"/reports/" + s.id}>
+            <ShieldCheck />
+            Report &amp; gate
+          </Link>
+        )}
         <button
           className="primary"
           disabled={active(s) || exhausted}
@@ -660,6 +668,25 @@ export function Results({
                 ),
               )}
             </div>
+            {next && (
+              <div className="panel demoNext">
+                <div>
+                  <strong>
+                    {s.slug === "synthetic/seeded"
+                      ? "Review the seeded example"
+                      : "Review the separate improved example"}
+                  </strong>
+                  <p>
+                    Expand a task below. Marking it reviewed leaves the scan
+                    unchanged. Repeat this scan for a compatible comparison, or
+                    open Report &amp; gate to export it.
+                  </p>
+                </div>
+                {s.slug === "synthetic/seeded" && (
+                  <button onClick={next}>Run separate improved example</button>
+                )}
+              </div>
+            )}
             <Intelligence key={s.id} id={s.id} />
             {release ? (
               <>

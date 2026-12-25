@@ -57,6 +57,54 @@ test("production build, demo API and separate sessions", async ({
   await expect(page.getByRole("button", { name: /Delete/ })).toHaveCount(0);
 });
 
+import { verifyReport } from "../check-report.mjs";
+
+test("guest guide, keyboard navigation, gate templates and export parity", async ({
+  page,
+}) => {
+  test.setTimeout(160000);
+  await page.goto("/");
+  const start = page.getByRole("button", { name: /Try the demo/ });
+  await expect(start).toBeVisible({ timeout: 20000 });
+  await expect(
+    page.getByRole("link", { name: "View GitHub repository" }),
+  ).toHaveAttribute("href", "https://github.com/Vineet375/DevGuard-X");
+  await expect(page.getByText("Administrator AI pilot")).toHaveCount(0);
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await page.screenshot({
+      path: "test-results-local/guide-" + width + ".png",
+      fullPage: true,
+    });
+  }
+  await start.focus();
+  await expect(start).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Scanner coverage")).toBeVisible({
+    timeout: 90000,
+  });
+  const report = await verifyReport(page, "test-results-local/", "Guest");
+  expect(report.report.repository).toBe("synthetic/seeded");
+  expect(["INCOMPLETE", "BLOCKED"]).toContain(report.report.gate.outcome);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.getByLabel("Policy template").selectOption("quality");
+  await expect(page.getByText("Report ready")).toHaveCount(0);
+  await page.getByRole("button", { name: "Generate report" }).click();
+  await expect(page.locator(".paper")).toContainText("Ruff only");
+  await expect(
+    page.locator(".paper h2").filter({ hasText: "Quality only" }),
+  ).toContainText("PASSED");
+  await page.getByLabel("Policy template").selectOption("strict");
+  await expect(page.getByLabel("Block new findings")).toBeChecked();
+  await page.getByRole("button", { name: "Generate report" }).click();
+  await expect(page.locator(".paper")).toContainText("No compatible baseline");
+});
+
 async function fakeAuth(page: import("@playwright/test").Page, suffix = "1") {
   const id = "00000000-0000-4000-8000-00000000000" + suffix;
   const user = {

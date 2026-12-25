@@ -70,3 +70,5 @@ Allow owner dispatch on official main only. Keep workflow permissions scoped to 
 ## Read recovery
 
 Scan and repository views retry connection errors, timeouts and HTTP 502, 503 or 504 at most twice after two and four seconds. A session change cancels the pending retry. Permission errors, quota responses and writes receive no automatic retry. If a start request times out, check history before starting again. The scan detail view polls every four seconds while queued and every 1.2 seconds during active processing, plus request latency.
+
+The Verify local job also requires real passing and blocking [fixture gates](reports.md). The disposable container job restarts PostgreSQL and the API. Post-deployment session probes include the report endpoint. The production Content Security Policy restricts frontend API connections to the official API, the configured Supabase Auth origin and same-origin resources. Update the reviewed policy if those hosts change.

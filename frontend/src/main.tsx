@@ -39,6 +39,7 @@ import {
 } from "./data";
 import { AccountPage, AccountMenu, useAccount } from "./account";
 import { Overview } from "./overview";
+import { ReleaseReport } from "./reports";
 import {
   Detail,
   HistoryPage,
@@ -104,12 +105,18 @@ function App() {
     "/admin": "Administration",
   };
   const title =
+    (location.pathname.startsWith("/reports/") ? "Release report" : null) ||
+    (location.pathname.startsWith("/repositories/")
+      ? "Repository details"
+      : null) ||
+    (location.pathname.startsWith("/release/") ? "Release assessment" : null) ||
     accountTitles[location.pathname] ||
     nav.find((n) => n[0] === "/" + location.pathname.split("/")[1])?.[1] ||
     (location.pathname.startsWith("/findings")
       ? "Finding details"
       : "Scan results");
   useEffect(() => {
+    document.title = "DevGuard X · " + title;
     open(false);
     problem("");
     window.scrollTo(0, 0);
@@ -173,6 +180,7 @@ function App() {
     show("add");
   }
   function demo(name: string) {
+    if (busy) return;
     action(async () => {
       const repos = await api<Repo[]>("/repositories");
       const repo =
@@ -195,7 +203,22 @@ function App() {
           onClick={() => open(false)}
         />
       )}
-      <aside>
+      <a className="skip" href="#content">
+        Skip to content
+      </a>
+      <aside
+        id="navigation"
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && menu) {
+            open(false);
+            document
+              .querySelector<HTMLButtonElement>(
+                'button[aria-controls="navigation"]',
+              )
+              ?.focus();
+          }
+        }}
+      >
         <Link to="/" className="brand" title="DevGuard X">
           <svg width="34" height="38" viewBox="0 0 34 38" fill="none">
             <path
@@ -221,7 +244,19 @@ function App() {
               {(i === 0 || i === 4) && (
                 <small>{i ? "System" : "Workspace"}</small>
               )}
-              <NavLink title={label} to={to}>
+              <NavLink
+                title={label}
+                to={to}
+                className={({ isActive }) =>
+                  isActive ||
+                  (to === "/history" &&
+                    /^\/(scans|findings)\//.test(location.pathname)) ||
+                  (to === "/release" &&
+                    location.pathname.startsWith("/reports/"))
+                    ? "active"
+                    : ""
+                }
+              >
                 <Icon />
                 <span>{label}</span>
               </NavLink>
@@ -278,6 +313,8 @@ function App() {
           </button>
           <button
             aria-label="Menu"
+            aria-controls="navigation"
+            aria-expanded={menu}
             className="icon mobile"
             onClick={() => open(!menu)}
           >
@@ -300,7 +337,7 @@ function App() {
             <RefreshCw />
           </button>
         </header>
-        <article aria-busy={busy}>
+        <article id="content" tabIndex={-1} aria-busy={busy}>
           {cloud && <AccountMenu session={session} />}
           {busy && (
             <div className="working" role="status">
@@ -346,7 +383,8 @@ function App() {
                     restricted={restricted}
                     add={add}
                     owner={owner}
-                    demo={() => demo("seeded")}
+                    demo={demo}
+                    busy={busy}
                   />
                 }
               />
@@ -380,7 +418,16 @@ function App() {
                   />
                 }
               />
-              <Route path="/scans/:id" element={<Results start={start} />} />
+              <Route
+                path="/scans/:id"
+                element={
+                  <Results
+                    start={start}
+                    next={restricted ? () => demo("improved") : undefined}
+                  />
+                }
+              />
+              <Route path="/reports/:id" element={<ReleaseReport />} />
               <Route path="/findings/:id" element={<Detail ai={ai} />} />
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/release" element={<HistoryPage release />} />

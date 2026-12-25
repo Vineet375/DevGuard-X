@@ -1,3 +1,4 @@
+import { verifyReport } from "./check-report.mjs";
 // Explicit, low-volume production acceptance. Never run in CI or as a keep-alive.
 import { chromium, expect } from "@playwright/test";
 import { randomBytes } from "node:crypto";
@@ -124,6 +125,19 @@ try {
   await page.setViewportSize({ width: 1440, height: 980 });
   await page.goto(site);
   await choose.waitFor();
+  await page.getByRole("button", { name: /Try the demo/ }).waitFor();
+  await expect(page.getByText("Administrator AI pilot")).toHaveCount(0);
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 980 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await page.screenshot({
+      path: output + "Guide-" + width + ".png",
+      fullPage: true,
+    });
+  }
+  report.guide = true;
   const denied = await page.request.post(api + "/repositories", {
     headers: { "X-DevGuard-Session": randomBytes(32).toString("hex") },
     data: { url: "https://github.com/pallets/markupsafe" },
@@ -136,7 +150,7 @@ try {
         .locator(".intel")
         .getByText("Deterministic")
         .waitFor({ timeout: 30000 });
-    await choose.click();
+    if (label === "Improved") await choose.click();
     await expect(page.getByLabel("GitHub URL")).toHaveCount(0);
     const started = page.waitForResponse(
       (r) =>
@@ -166,7 +180,11 @@ try {
         r.status() === 200,
       { timeout: 120000 },
     );
-    await page.getByRole("button", { name: label + " scan" }).click();
+    await page
+      .getByRole("button", {
+        name: label === "Seeded" ? /Try the demo/ : label + " scan",
+      })
+      .click();
     const initial = (await (await started).json()).status;
     const result = await (await finished).json();
     const { slug, sha, files, status, executions, release } = result;
@@ -291,6 +309,22 @@ try {
         fullPage: true,
       });
     }
+    const exported = await verifyReport(page, output, label + "Report");
+    const documentData = exported.report;
+    expect(documentData.sha).toBe(sha);
+    expect(documentData.release.decision).toBe(release.status);
+    expect(documentData.gate.outcome).toBe(
+      label === "Seeded" ? "BLOCKED" : "PASSED",
+    );
+    if (label === "Seeded")
+      expect(documentData.comparison.persistent).toBe(
+        report.comparison.persistent,
+      );
+    report.scans.at(-1).exports = {
+      scan: documentData.scan,
+      gate: documentData.gate.outcome,
+      sha256: exported.sha256,
+    };
     await page.goto(site + "/history");
     await page.getByText(slug, { exact: true }).first().waitFor();
     await page.goto(site);

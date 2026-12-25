@@ -388,6 +388,10 @@ def check():
         path = "/api/scans/1/checklist"
         review = {"reference": "F-" + str(items[0]["id"]), "done": True}
         assert client.post(path, headers=other, json=review).status_code == 404
+        export = "/api/scans/1/report"
+        assert client.post(export, headers=other, json={}).status_code == 404
+        assert client.post(export, json={}).status_code == 401
+        assert client.post(export, headers=first, json={}).json()["report"]["scan"] == 1
         assert client.post(path, headers=first, json=review).status_code == 200
         assert client.post("/api/admin/synthetic-review", headers=first).status_code == 403
         assert client.get("/api/scans/1/intelligence", headers=first).status_code == 200

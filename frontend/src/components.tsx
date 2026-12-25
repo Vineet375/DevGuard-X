@@ -42,7 +42,9 @@ export function Load({
       </button>
     </div>
   ) : (
-    <div aria-label="Loading" className="skeleton animate-pulse" />
+    <div role="status" aria-label="Loading" className="skeleton animate-pulse">
+      <span className="sr-only">Loading</span>
+    </div>
   );
 }
 export function Heading({
@@ -235,6 +237,7 @@ export function Findings({
   blockers?: boolean;
 }) {
   const state = useData<Finding[]>("/scans/" + id + "/findings");
+  const [limit, more] = useState(50);
   const [q, set] = useState(""),
     [filters, change] = useState<Record<string, string>>({});
   if (!state.data) return <Load state={state} />;
@@ -291,7 +294,7 @@ export function Findings({
               </tr>
             </thead>
             <tbody>
-              {rows.map((f) => (
+              {rows.slice(0, limit).map((f) => (
                 <tr key={f.id}>
                   <td>
                     <Badge value={f.severity} />
@@ -319,7 +322,18 @@ export function Findings({
           </table>
         </div>
       ) : (
-        <Empty text="No matching findings in the available results" />
+        <Empty
+          text={
+            all.length
+              ? "No matches. Clear the search or change a filter."
+              : "No matching findings in the available results"
+          }
+        />
+      )}
+      {limit < rows.length && (
+        <button className="moreRows" onClick={() => more(limit + 50)}>
+          Show more findings ({limit} of {rows.length})
+        </button>
       )}
     </section>
   );

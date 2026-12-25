@@ -57,3 +57,5 @@
 - [DGX-20261225-07](sessions/DGX-20261225-07.md) covers all eight stages for release intelligence. [Prompt](prompts/DGX-20261225-07.md), [approvals](prompts/DGX-20261225-07-steering.md), [responses](responses/DGX-20261225-07.md) and [fixture evaluation](metrics/DGX-20261225-07.md).
 
 - [DGX-20261225-07A](sessions/DGX-20261225-07A.md) completes [production acceptance](deployment/DGX-20261225-07/README.md) with public screenshots, signed-in coverage checks, [application token and latency measurements](metrics/DGX-20261225-07A.md) and delivery automation.
+
+- [DGX-20261225-08](sessions/DGX-20261225-08.md) covers public release reports, CLI gates and the guided demo. [Request](prompts/DGX-20261225-08.md), [form and tag approval](prompts/DGX-20261225-08-steering.md), [responses](responses/DGX-20261225-08.md) and [measurements](metrics/DGX-20261225-08.md).
