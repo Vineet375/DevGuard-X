@@ -1,5 +1,7 @@
 # Evidence index
 
+[Reviewer guide](../START-HERE.md) · [Judging criteria](judging.md) · [Competition acceptance](deployment/DGX-20261225-08/README.md) · [Form notes](../docs/submission.md)
+
 | Lifecycle | Source |
 | --- | --- |
 | Understand | [Initial scope](01-understand/README.md) |

@@ -1,0 +1,80 @@
+DEVGUARD X   /   RELEASE REPORT v1.0
+synthetic/seeded · fixture
+1a3f910a5a183ab7614d7af1103310eda421a40382e7633d982da79ff0a5cac3
+Scan #32 · full
+2026-12-25T08:46:15.807774+00:00 to 2026-12-25T08:46:38.382718+00:00
+Application worker · Render · Linux · Python 3.13.18 · 255fcbabd7b5
+Generated 2026-12-25T08:46:50.343835+00:00
+
+BLOCKED
+8 findings · 6 blocking · 3 of 3 categories covered
+Hold release. Review blocking findings from Bandit (1), pip-audit (5).
+Security 71  ·  Code Quality 96  ·  Dependencies 60  ·  Overall 74
+Severity · Low 2  ·  High 1  ·  Unknown 5
+Manual review does not resolve scanner evidence. Compare a subsequent scan with matching coverage, version and profile. A missing fingerprint alone cannot prove a fix. Static analysis covers the selected inputs only. An incomplete assessment cannot clear a release.
+
+SCANNER COVERAGE
+#94 · Bandit 1.9.4 · Completed · Complete · 2/2 files · 0 skipped
+#95 · Ruff 0.17.7 · Completed · Complete · 2/2 files · 0 skipped
+#96 · pip-audit 2.10.1 · Completed · Complete · 1/1 pins · 0 skipped
+Scan #31 · Bandit, Ruff, pip-audit · 0 new · 8 persistent · 0 no longer observed · 0 outside comparison. Absence does not verify a fix.
+
+Standard quality v1.0 · BLOCKED
+Full release · Minimum 85 · Maximum Medium · Block new no · Require review no
+PASS · Security · Measured all eligible inputs.
+PASS · Code Quality · Measured all eligible inputs.
+PASS · Dependencies · Measured all eligible inputs.
+BLOCK · Release assessment · Stored decision is BLOCKED. Full gates require PASSED.
+PASS · Quality threshold · Score 96. Minimum 85.
+BLOCK · Severity · Maximum Medium. 6 higher or unknown.
+
+Deterministic recommendations
+P0 · F-147 · Bandit · B324 · High · checksum.py · line 6 · Persistent · Open
+This pattern can weaken checks if the affected code is relied on for security.
+Review the digest purpose and choose a supported algorithm. Check compatibility with existing stored values.
+Verify · Run the same profile again and compare coverage and the original location.
+https://bandit.readthedocs.io/en/latest/plugins/index.html
+
+P0 · F-149 · pip-audit · PYSEC-2018-28 · Unknown · requirements.txt · line 1 · Persistent · Open
+The declared version matches an advisory. Reachability is unverified.
+Review the advisory and listed fixes. Check compatibility before changing the direct pin.
+Verify · Check the upstream fix range and compatibility, then recheck the trusted lock.
+https://pypi.org/project/pip-audit/
+
+P0 · F-150 · pip-audit · PYSEC-2023-74 · Unknown · requirements.txt · line 1 · Persistent · Open
+The declared version matches an advisory. Reachability is unverified.
+Review the advisory and listed fixes. Check compatibility before changing the direct pin.
+Verify · Check the upstream fix range and compatibility, then recheck the trusted lock.
+https://pypi.org/project/pip-audit/
+
+P0 · F-151 · pip-audit · PYSEC-2026-1873 · Unknown · requirements.txt · line 1 · Persistent · Open
+The declared version matches an advisory. Reachability is unverified.
+Review the advisory and listed fixes. Check compatibility before changing the direct pin.
+Verify · Check the upstream fix range and compatibility, then recheck the trusted lock.
+https://pypi.org/project/pip-audit/
+
+P0 · F-152 · pip-audit · PYSEC-2026-1872 · Unknown · requirements.txt · line 1 · Persistent · Open
+The declared version matches an advisory. Reachability is unverified.
+Review the advisory and listed fixes. Check compatibility before changing the direct pin.
+Verify · Check the upstream fix range and compatibility, then recheck the trusted lock.
+https://pypi.org/project/pip-audit/
+
+P0 · F-153 · pip-audit · PYSEC-2026-2275 · Unknown · requirements.txt · line 1 · Persistent · Open
+The declared version matches an advisory. Reachability is unverified.
+Review the advisory and listed fixes. Check compatibility before changing the direct pin.
+Verify · Check the upstream fix range and compatibility, then recheck the trusted lock.
+https://pypi.org/project/pip-audit/
+
+P2 · F-146 · Bandit · B101 · Low · labels.py · line 6 · Persistent · Open
+This pattern can weaken checks if the affected code is relied on for security.
+Use explicit validation for required checks. Verify invalid input is rejected even with optimizations.
+Verify · Run the same profile again and compare coverage and the original location.
+https://bandit.readthedocs.io/en/latest/plugins/index.html
+
+P3 · F-148 · Ruff · F401 · Low · labels.py · line 2 · Persistent · Open
+An unused import adds noise and can trigger unintended module side effects.
+Remove the unused import if it has no required side effects. Check that the module still loads in your trusted environment.
+Verify · Run the same profile again and compare coverage and the original location.
+https://docs.astral.sh/ruff/rules/
+
+JSON payload SHA-256 · 1f724ec4a76fcbe91beed7a61539c58820f44a4ef80e01e6684f8de3129dcb18

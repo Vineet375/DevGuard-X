@@ -1,0 +1,32 @@
+DEVGUARD X   /   RELEASE REPORT v1.0
+synthetic/improved · fixture
+e526161ae80683cf8a5900c3675357b0709f644daf7febe7f409f13a5f482d30
+Scan #33 · full
+2026-12-25T08:47:08.212720+00:00 to 2026-12-25T08:47:31.539449+00:00
+Application worker · Render · Linux · Python 3.13.18 · 255fcbabd7b5
+Generated 2026-12-25T08:47:46.965649+00:00
+
+PASSED
+0 findings · 0 blocking · 3 of 3 categories covered
+All mandatory checks met policy for this snapshot and selection. Static checks cannot guarantee runtime safety.
+Security 100  ·  Code Quality 100  ·  Dependencies 100  ·  Overall 100
+Severity · None
+Manual review does not resolve scanner evidence. Compare a subsequent scan with matching coverage, version and profile. A missing fingerprint alone cannot prove a fix. Static analysis covers the selected inputs only. An incomplete assessment cannot clear a release.
+
+SCANNER COVERAGE
+#97 · Bandit 1.9.4 · Completed · Complete · 2/2 files · 0 skipped
+#98 · Ruff 0.17.7 · Completed · Complete · 2/2 files · 0 skipped
+#99 · pip-audit 2.10.1 · Completed · Complete · 1/1 pins · 0 skipped
+No compatible prior coverage for this repository and profile.
+
+Standard quality v1.0 · PASSED
+Full release · Minimum 85 · Maximum Medium · Block new no · Require review no
+PASS · Security · Measured all eligible inputs.
+PASS · Code Quality · Measured all eligible inputs.
+PASS · Dependencies · Measured all eligible inputs.
+PASS · Release assessment · Stored decision is PASSED. Full gates require PASSED.
+PASS · Quality threshold · Score 100. Minimum 85.
+PASS · Severity · Maximum Medium. 0 higher or unknown.
+
+Deterministic recommendations
+JSON payload SHA-256 · a16401c41087d7ba164de2da59b0371bec43b4200b7fa11eddeb4943c63ff7a1

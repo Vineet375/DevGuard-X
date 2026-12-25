@@ -13,7 +13,7 @@ The following steps prepare one public, anonymous demonstration instance. They d
 
 ## 2. Render
 
-1. Use the existing devguard-x-api service. For reference only, initial provisioning used **New → Blueprint**. Connect [Vineet375/DevGuard-X](https://github.com/Vineet375/DevGuard-X), branch main, using [render.yaml](../render.yaml) at the repository root. Confirm the free web service plan is available. For a manual service use Docker, root context `.`, Dockerfile `backend/Dockerfile`, no command override and health path `/api/health`. The image installs backend/requirements.txt, checks the three executable entry points and runs `python -m app` from the backend directory as a non-root user.
+1. Use the existing devguard-x-api service. For reference only, initial provisioning used **New → Blueprint**. Connect [Vineet375/DevGuard-X](https://github.com/Vineet375/DevGuard-X), branch main, using [render.yaml](https://github.com/Vineet375/DevGuard-X/blob/255fcbabd7b5a4161de9857f17ac489b0e6ad03d/render.yaml) at the repository root. Confirm the free web service plan is available. For a manual service use Docker, root context `.`, Dockerfile `backend/Dockerfile`, no command override and health path `/api/health`. The image installs backend/requirements.txt, checks the three executable entry points and runs `python -m app` from the backend directory as a non-root user.
 2. Confirm these settings before deploying.
 
 | Name | Where and value |
@@ -72,3 +72,7 @@ Allow owner dispatch on official main only. Keep workflow permissions scoped to 
 Scan and repository views retry connection errors, timeouts and HTTP 502, 503 or 504 at most twice after two and four seconds. A session change cancels the pending retry. Permission errors, quota responses and writes receive no automatic retry. If a start request times out, check history before starting again. The scan detail view polls every four seconds while queued and every 1.2 seconds during active processing, plus request latency.
 
 The Verify local job also requires real passing and blocking [fixture gates](reports.md). The disposable container job restarts PostgreSQL and the API. Post-deployment session probes include the report endpoint. The production Content Security Policy restricts frontend API connections to the official API, the configured Supabase Auth origin and same-origin resources. Update the reviewed policy if those hosts change.
+
+## Optional owner workspace
+
+This historical name in early deployment records referred to a retired feature. Never provision legacy owner keys. Current administrator access requires a verified Supabase account and the private server UUID. See [authentication](authentication.md).

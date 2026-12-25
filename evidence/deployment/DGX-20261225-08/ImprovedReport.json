@@ -1,0 +1,110 @@
+{
+  "report": {
+    "product": "DevGuard X",
+    "schema_version": "1.0",
+    "generated": "2026-12-25T08:47:46.965649+00:00",
+    "scan": 33,
+    "repository": "synthetic/improved",
+    "branch": "fixture",
+    "sha": "e526161ae80683cf8a5900c3675357b0709f644daf7febe7f409f13a5f482d30",
+    "started": "2026-12-25T08:47:08.212720+00:00",
+    "finished": "2026-12-25T08:47:31.539449+00:00",
+    "profile": "full",
+    "environment": "Application worker · Render · Linux · Python 3.13.18 · 255fcbabd7b5",
+    "executions": [
+      {
+        "id": 97,
+        "scanner": "Bandit",
+        "version": "1.9.4",
+        "status": "Completed",
+        "state": "Complete",
+        "analysed": 2,
+        "eligible": 2,
+        "skipped": 0,
+        "units": "files"
+      },
+      {
+        "id": 98,
+        "scanner": "Ruff",
+        "version": "0.17.7",
+        "status": "Completed",
+        "state": "Complete",
+        "analysed": 2,
+        "eligible": 2,
+        "skipped": 0,
+        "units": "files"
+      },
+      {
+        "id": 99,
+        "scanner": "pip-audit",
+        "version": "2.10.1",
+        "status": "Completed",
+        "state": "Complete",
+        "analysed": 1,
+        "eligible": 1,
+        "skipped": 0,
+        "units": "pins"
+      }
+    ],
+    "release": {
+      "decision": "PASSED",
+      "scores": {
+        "Security": 100,
+        "Code Quality": 100,
+        "Dependencies": 100,
+        "Overall": 100
+      },
+      "severity": {},
+      "summary": "0 findings · 0 blocking · 3 of 3 categories covered",
+      "explanation": "All mandatory checks met policy for this snapshot and selection. Static checks cannot guarantee runtime safety."
+    },
+    "gate": {
+      "name": "Standard quality",
+      "version": "1.0",
+      "template": "standard",
+      "minimum": 85,
+      "maximum": "Medium",
+      "block_new": false,
+      "require_review": false,
+      "scope": "Full release",
+      "checks": [
+        {
+          "name": "Security",
+          "status": "PASS",
+          "reason": "Measured all eligible inputs."
+        },
+        {
+          "name": "Code Quality",
+          "status": "PASS",
+          "reason": "Measured all eligible inputs."
+        },
+        {
+          "name": "Dependencies",
+          "status": "PASS",
+          "reason": "Measured all eligible inputs."
+        },
+        {
+          "name": "Release assessment",
+          "status": "PASS",
+          "reason": "Stored decision is PASSED. Full gates require PASSED."
+        },
+        {
+          "name": "Quality threshold",
+          "status": "PASS",
+          "reason": "Score 100. Minimum 85."
+        },
+        {
+          "name": "Severity",
+          "status": "PASS",
+          "reason": "Maximum Medium. 0 higher or unknown."
+        }
+      ],
+      "outcome": "PASSED"
+    },
+    "comparison": null,
+    "guidance": "Deterministic",
+    "limitations": "Manual review does not resolve scanner evidence. Compare a subsequent scan with matching coverage, version and profile. A missing fingerprint alone cannot prove a fix. Static analysis covers the selected inputs only. An incomplete assessment cannot clear a release.",
+    "tasks": []
+  },
+  "sha256": "a16401c41087d7ba164de2da59b0371bec43b4200b7fa11eddeb4943c63ff7a1"
+}

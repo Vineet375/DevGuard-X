@@ -1,13 +1,27 @@
 # DevGuard X
-**Software reliability and release intelligence with a synthetic AI pilot**
 
-Detect. Explain. Verify. Release.
+**Detect. Explain. Verify. Release.**
 
-[DevGuard X](https://github.com/Vineet375/DevGuard-X) is a Python reliability dashboard with local and restricted cloud modes for the GeeksforGeeks Build with Codex One-Month Challenge.
+[Try the public demo](https://devguard-x.vercel.app) · [Two-minute walkthrough](START-HERE.md) · [Production checks](evidence/deployment/DGX-20261225-08/README.md) · [Evidence index](evidence/evidence-index.md)
 
-## Project goal
+A Python developer preparing a release has to reconcile lint warnings, security checks, dependency advisories and tools that never ran. A clean lint result can hide missing coverage. DevGuard X records the exact revision and tool results together, explains what blocks a release and turns each finding into a review task.
 
-DevGuard X helps software developers identify security vulnerabilities, code-quality problems and dependency risks before releasing their applications.
+![The DevGuard X guest overview and its two bundled examples](evidence/deployment/DGX-20261225-08/Guide-1440.png)
+
+## Try it without signing in
+
+1. Select **Try the demo · Run seeded**. Review the **BLOCKED** assessment and filter findings by `B101`. Expand its verification steps and mark one task reviewed.
+2. **Repeat scan** on the same example to see which findings persist. A review mark records work while a new scan provides fresh evidence.
+3. Return to Overview, open **Choose example** and run **Improved scan**. With all three checks complete this separate fixture passes. It cannot establish that Seeded was fixed.
+4. Open **Report & gate** and generate a report. Save JSON or TXT or print to PDF. Use the [policy reference](docs/reports.md) to try stricter conditions.
+
+The free API may need time to wake. Advisory service interruptions can produce **INCOMPLETE**. [Recorded examples](evidence/deployment/DGX-20261225-08/README.md) are available if a live check cannot finish.
+
+![Persisted findings, review state and verification steps for the public Seeded example](evidence/deployment/DGX-20261225-08/Intelligence.png)
+
+## How it works
+
+React and TypeScript on Vite call FastAPI. SQLAlchemy stores scans and comparisons in SQLite on loopback. In the cloud Vercel serves the frontend, Render runs the API and Supabase provides Auth and private PostgreSQL storage. Ruff, Bandit and pip-audit contribute bounded evidence. A deterministic service computes readiness. GitHub Actions verifies the app, exercises both gate outcomes and deploys the verified main revision to Render. The independent Docker quality job uses OIDC and manual dispatch.
 
 ## Current coverage
 
@@ -27,7 +41,7 @@ Render runs a restricted demo. Visitors can scan the bundled examples and view t
 
 ## Windows quick start
 
-From the project root, run these commands once in PowerShell with Python 3.13 and Node.js 24 installed.
+Use Git, Python 3.13 and Node.js 24 in PowerShell. For the competition version clone the [repository](https://github.com/Vineet375/DevGuard-X), then select the verified tag with `git switch --detach v1.0.0`. For ongoing development use main. From the checkout root install the locked dependencies. No credentials or .env file are needed for the local demonstration. Use a clean shell without cloud settings.
 
 ```powershell
 python -m venv .venv
@@ -63,6 +77,7 @@ No AI key is required. Desktop explanations and exports stay local. Legacy free-
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\ruff.exe check backend scripts
+.\.venv\Scripts\ruff.exe format --check backend scripts
 npm.cmd --prefix frontend test
 npm.cmd --prefix frontend run build
 npm.cmd --prefix frontend run e2e
@@ -71,7 +86,7 @@ npm.cmd --prefix frontend run e2e -- --config playwright.demo.config.ts
 
 Playwright needs local Chrome and free ports 5173 and 8000 for the original workflow, or 15173 and 18000 for the restricted production-build test. It starts disposable test servers. To require advisory coverage set `$env:REQUIRE_AUDIT='1'` before pytest. For the opt-in live quality smoke test run `.\.venv\Scripts\python.exe scripts\smoke.py`. The local container alternative `docker compose up --build` maps the same loopback ports and uses a separate volume.
 
-[GitHub Actions](https://github.com/Vineet375/DevGuard-X/actions/workflows/verify.yml) runs backend tests, frontend tests, a production build and a Chromium browser workflow on pushes and pull requests. See [publication evidence](evidence/07-ship/README.md) and the [Git workflow](AGENTS.md#github-version-control-and-continuous-delivery).
+[GitHub Actions](https://github.com/Vineet375/DevGuard-X/actions/workflows/verify.yml) runs backend and frontend checks, Docker and PostgreSQL persistence, a separate offline quality check, evidence validation and browser workflows on pushes and pull requests. Vercel builds separately. The Render hook runs only after successful checks on the current main tip. See [publication evidence](evidence/07-ship/README.md) and the [Git workflow](AGENTS.md#github-version-control-and-continuous-delivery).
 
 See [architecture](docs/architecture.md), [threat model](docs/threat-model.md), [roadmap](docs/implementation-roadmap.md) and [evidence](evidence/README.md). No passing assessment guarantees safety.
 
@@ -80,3 +95,9 @@ See [architecture](docs/architecture.md), [threat model](docs/threat-model.md), 
 ## Release gates and evidence exports
 
 On a finished scan open **Report & gate**. Choose Standard quality, Strict security or Quality only. Generate the snapshot, then download JSON or text or print to PDF. A quality-only result cannot approve a release. See [gate options, exit codes and JSON verification](docs/reports.md). In the backend directory, run `python -m app.gate improved` or `python -m app.gate seeded` with the virtual environment active.
+
+## Developer and competition references
+
+[Release notes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [API guide](docs/api.md) · [Security reporting](SECURITY.md) · [Security review](docs/security-review.md) · [Competition mapping](evidence/judging.md) · [MIT license](LICENSE)
+
+Built for the GeeksforGeeks × OpenAI Build with Codex One-Month Challenge. The [session record](evidence/sessions/DGX-20261225-08.md) covers verification, limitations and the working context for this version.

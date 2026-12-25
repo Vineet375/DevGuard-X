@@ -19,3 +19,6 @@ DGX-20261223-05A · Codex, GPT-6 family. [Runtime and timing limits](metrics/DGX
 - DGX-20261224-06 · Runtime variant, effort and counters unavailable. See session measurements.
 
 - DGX-20261225-06A · Continuation telemetry limitations recorded in the metrics folder.
+
+- DGX-20261225-07 and 07A · [Development and fixture measurements](metrics/DGX-20261225-07.md) and [separate Groq usage record](metrics/DGX-20261225-07A.md).
+- DGX-20261225-08 · Codex, GPT-6 family. [Available measurements and missing settings](metrics/DGX-20261225-08.md). No new provider call.

@@ -1,4 +1,6 @@
 # Evidence pack · DevGuard X
+
+Open [START-HERE](../START-HERE.md) for the competition edition. The [form](../docs/submission.md) allows one file up to 10 MB. Confirm supported extensions privately before upload.
 The eight numbered folders record understanding, design, implementation, testing, review, documentation, delivery and automation. See [test results](04-test/README.md), [progress](progress-tracker.md), [decisions](decision-log.md), [capabilities](capabilities-log.md) and [model metadata](model-usage-log.md).
 
 The initial local build and [GitHub publication](07-ship/README.md) are separate milestones. The [official repository](https://github.com/Vineet375/DevGuard-X) is public. No competition submission is recorded.
@@ -15,4 +17,4 @@ For CLI sessions, OpenAI documents [session and context indicators in /status](h
 2. From the repository root run `python scripts/build_evidence.py`. Git and Python are sufficient. The script reads committed HEAD, adds the documentation, Git timeline and a SHA-256 inventory, and writes one ZIP under ignored `dist/evidence/`. The script checks file types and rejects archives at or above 10,000,000 bytes. It does not redact the source files.
 3. Open the ZIP before upload and inspect the content, manifest and sensitive information. Verify the challenge portal's accepted file type. If the pack exceeds the limit, reduce duplication or use reviewed transcript references. Preserve original evidence separately. A generated ZIP is a draft until the project is ready and the final submission is approved.
 
-The generator verifies ZIP CRCs, committed tree membership and the SHA-256 source inventory. Use a full Git checkout. Under Actions, select a successful Verify run and download **DevGuard-X-draft** within seven days. Extract GitHub's wrapper once to obtain the single draft ZIP. Regenerate after each verified milestone and again after live verification. No ZIP is tracked.
+The generator verifies ZIP CRCs, committed tree membership, local inline Markdown links and heading references, and the SHA-256 inventory including the Git timeline. It includes only the reviewed document paths plus the existing license and Verify workflow needed by historical links. External URL availability is outside this check. Use a full Git checkout. Under Actions, select a successful Verify run and download **DevGuard-X-draft** within seven days. Extract GitHub's wrapper once to obtain the single draft ZIP. Regenerate after each verified milestone and again after live verification. No ZIP is tracked.

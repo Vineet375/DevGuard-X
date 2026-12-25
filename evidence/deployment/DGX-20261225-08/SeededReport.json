@@ -1,0 +1,278 @@
+{
+  "report": {
+    "product": "DevGuard X",
+    "schema_version": "1.0",
+    "generated": "2026-12-25T08:46:50.343835+00:00",
+    "scan": 32,
+    "repository": "synthetic/seeded",
+    "branch": "fixture",
+    "sha": "1a3f910a5a183ab7614d7af1103310eda421a40382e7633d982da79ff0a5cac3",
+    "started": "2026-12-25T08:46:15.807774+00:00",
+    "finished": "2026-12-25T08:46:38.382718+00:00",
+    "profile": "full",
+    "environment": "Application worker · Render · Linux · Python 3.13.18 · 255fcbabd7b5",
+    "executions": [
+      {
+        "id": 94,
+        "scanner": "Bandit",
+        "version": "1.9.4",
+        "status": "Completed",
+        "state": "Complete",
+        "analysed": 2,
+        "eligible": 2,
+        "skipped": 0,
+        "units": "files"
+      },
+      {
+        "id": 95,
+        "scanner": "Ruff",
+        "version": "0.17.7",
+        "status": "Completed",
+        "state": "Complete",
+        "analysed": 2,
+        "eligible": 2,
+        "skipped": 0,
+        "units": "files"
+      },
+      {
+        "id": 96,
+        "scanner": "pip-audit",
+        "version": "2.10.1",
+        "status": "Completed",
+        "state": "Complete",
+        "analysed": 1,
+        "eligible": 1,
+        "skipped": 0,
+        "units": "pins"
+      }
+    ],
+    "release": {
+      "decision": "BLOCKED",
+      "scores": {
+        "Security": 71,
+        "Code Quality": 96,
+        "Dependencies": 60,
+        "Overall": 74
+      },
+      "severity": {
+        "Low": 2,
+        "High": 1,
+        "Unknown": 5
+      },
+      "summary": "8 findings · 6 blocking · 3 of 3 categories covered",
+      "explanation": "Hold release. Review blocking findings from Bandit (1), pip-audit (5)."
+    },
+    "gate": {
+      "name": "Standard quality",
+      "version": "1.0",
+      "template": "standard",
+      "minimum": 85,
+      "maximum": "Medium",
+      "block_new": false,
+      "require_review": false,
+      "scope": "Full release",
+      "checks": [
+        {
+          "name": "Security",
+          "status": "PASS",
+          "reason": "Measured all eligible inputs."
+        },
+        {
+          "name": "Code Quality",
+          "status": "PASS",
+          "reason": "Measured all eligible inputs."
+        },
+        {
+          "name": "Dependencies",
+          "status": "PASS",
+          "reason": "Measured all eligible inputs."
+        },
+        {
+          "name": "Release assessment",
+          "status": "BLOCK",
+          "reason": "Stored decision is BLOCKED. Full gates require PASSED."
+        },
+        {
+          "name": "Quality threshold",
+          "status": "PASS",
+          "reason": "Score 96. Minimum 85."
+        },
+        {
+          "name": "Severity",
+          "status": "BLOCK",
+          "reason": "Maximum Medium. 6 higher or unknown."
+        }
+      ],
+      "outcome": "BLOCKED"
+    },
+    "comparison": {
+      "previous": 31,
+      "tools": [
+        "Bandit",
+        "Ruff",
+        "pip-audit"
+      ],
+      "added": 0,
+      "persistent": 8,
+      "absent": 0,
+      "unknown": 0
+    },
+    "guidance": "Deterministic",
+    "limitations": "Manual review does not resolve scanner evidence. Compare a subsequent scan with matching coverage, version and profile. A missing fingerprint alone cannot prove a fix. Static analysis covers the selected inputs only. An incomplete assessment cannot clear a release.",
+    "tasks": [
+      {
+        "reference": "F-147",
+        "done": false,
+        "priority": "P0",
+        "finding": 147,
+        "execution": null,
+        "scanner": "Bandit",
+        "rule": "B324",
+        "severity": "High",
+        "component": "checksum.py · line 6",
+        "impact": "This pattern can weaken checks if the affected code is relied on for security.",
+        "action": "Review the digest purpose and choose a supported algorithm. Check compatibility with existing stored values.",
+        "verify": "Run the same profile again and compare coverage and the original location.",
+        "example": null,
+        "docs": "https://bandit.readthedocs.io/en/latest/plugins/index.html",
+        "change": "Persistent",
+        "file": "checksum.py",
+        "line": 6
+      },
+      {
+        "reference": "F-149",
+        "done": false,
+        "priority": "P0",
+        "finding": 149,
+        "execution": null,
+        "scanner": "pip-audit",
+        "rule": "PYSEC-2018-28",
+        "severity": "Unknown",
+        "component": "requirements.txt · line 1",
+        "impact": "The declared version matches an advisory. Reachability is unverified.",
+        "action": "Review the advisory and listed fixes. Check compatibility before changing the direct pin.",
+        "verify": "Check the upstream fix range and compatibility, then recheck the trusted lock.",
+        "example": null,
+        "docs": "https://pypi.org/project/pip-audit/",
+        "change": "Persistent",
+        "file": "requirements.txt",
+        "line": 1
+      },
+      {
+        "reference": "F-150",
+        "done": false,
+        "priority": "P0",
+        "finding": 150,
+        "execution": null,
+        "scanner": "pip-audit",
+        "rule": "PYSEC-2023-74",
+        "severity": "Unknown",
+        "component": "requirements.txt · line 1",
+        "impact": "The declared version matches an advisory. Reachability is unverified.",
+        "action": "Review the advisory and listed fixes. Check compatibility before changing the direct pin.",
+        "verify": "Check the upstream fix range and compatibility, then recheck the trusted lock.",
+        "example": null,
+        "docs": "https://pypi.org/project/pip-audit/",
+        "change": "Persistent",
+        "file": "requirements.txt",
+        "line": 1
+      },
+      {
+        "reference": "F-151",
+        "done": false,
+        "priority": "P0",
+        "finding": 151,
+        "execution": null,
+        "scanner": "pip-audit",
+        "rule": "PYSEC-2026-1873",
+        "severity": "Unknown",
+        "component": "requirements.txt · line 1",
+        "impact": "The declared version matches an advisory. Reachability is unverified.",
+        "action": "Review the advisory and listed fixes. Check compatibility before changing the direct pin.",
+        "verify": "Check the upstream fix range and compatibility, then recheck the trusted lock.",
+        "example": null,
+        "docs": "https://pypi.org/project/pip-audit/",
+        "change": "Persistent",
+        "file": "requirements.txt",
+        "line": 1
+      },
+      {
+        "reference": "F-152",
+        "done": false,
+        "priority": "P0",
+        "finding": 152,
+        "execution": null,
+        "scanner": "pip-audit",
+        "rule": "PYSEC-2026-1872",
+        "severity": "Unknown",
+        "component": "requirements.txt · line 1",
+        "impact": "The declared version matches an advisory. Reachability is unverified.",
+        "action": "Review the advisory and listed fixes. Check compatibility before changing the direct pin.",
+        "verify": "Check the upstream fix range and compatibility, then recheck the trusted lock.",
+        "example": null,
+        "docs": "https://pypi.org/project/pip-audit/",
+        "change": "Persistent",
+        "file": "requirements.txt",
+        "line": 1
+      },
+      {
+        "reference": "F-153",
+        "done": false,
+        "priority": "P0",
+        "finding": 153,
+        "execution": null,
+        "scanner": "pip-audit",
+        "rule": "PYSEC-2026-2275",
+        "severity": "Unknown",
+        "component": "requirements.txt · line 1",
+        "impact": "The declared version matches an advisory. Reachability is unverified.",
+        "action": "Review the advisory and listed fixes. Check compatibility before changing the direct pin.",
+        "verify": "Check the upstream fix range and compatibility, then recheck the trusted lock.",
+        "example": null,
+        "docs": "https://pypi.org/project/pip-audit/",
+        "change": "Persistent",
+        "file": "requirements.txt",
+        "line": 1
+      },
+      {
+        "reference": "F-146",
+        "done": false,
+        "priority": "P2",
+        "finding": 146,
+        "execution": null,
+        "scanner": "Bandit",
+        "rule": "B101",
+        "severity": "Low",
+        "component": "labels.py · line 6",
+        "impact": "This pattern can weaken checks if the affected code is relied on for security.",
+        "action": "Use explicit validation for required checks. Verify invalid input is rejected even with optimizations.",
+        "verify": "Run the same profile again and compare coverage and the original location.",
+        "example": "if not text:\n    raise ValueError(\"Expected non-empty text\")",
+        "docs": "https://bandit.readthedocs.io/en/latest/plugins/index.html",
+        "change": "Persistent",
+        "file": "labels.py",
+        "line": 6
+      },
+      {
+        "reference": "F-148",
+        "done": false,
+        "priority": "P3",
+        "finding": 148,
+        "execution": null,
+        "scanner": "Ruff",
+        "rule": "F401",
+        "severity": "Low",
+        "component": "labels.py · line 2",
+        "impact": "An unused import adds noise and can trigger unintended module side effects.",
+        "action": "Remove the unused import if it has no required side effects. Check that the module still loads in your trusted environment.",
+        "verify": "Run the same profile again and compare coverage and the original location.",
+        "example": "# Remove the unused import after checking side effects.\ndef label(text):\n    return text.strip()",
+        "docs": "https://docs.astral.sh/ruff/rules/",
+        "change": "Persistent",
+        "file": "labels.py",
+        "line": 2
+      }
+    ]
+  },
+  "sha256": "1f724ec4a76fcbe91beed7a61539c58820f44a4ef80e01e6684f8de3129dcb18"
+}
