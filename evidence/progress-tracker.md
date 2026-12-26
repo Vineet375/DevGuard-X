@@ -42,3 +42,5 @@ DGX-20261223-05A · Live DevGuard X URL import and MarkupSafe scan verified. Pri
 - DGX-20261226-09 · [Production acceptance](deployment/DGX-20261226-09/README.md) complete with limitations. Initial confirmation failed to open a session. Fresh registration completed automatically on the retest. Developer import, scan, history, report downloads and role checks passed.
 
 - DGX-20261227-10 · Implemented scoped metadata admission, tree counts, block enforcement and audited operator switch. Live verification recorded separately.
+
+- DGX-20261227-10 · [Live acceptance](deployment/DGX-20261227-10/README.md) passed for self-service metadata and two reviewed scans. Unreviewed source stays outside the shared worker.

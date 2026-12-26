@@ -1,5 +1,13 @@
 # Release notes
 
+## v1.0.2 · Public repository imports
+
+- Verified developers with active access can save eligible public GitHub projects by URL, .git URL or owner/repository. The details page distinguishes metadata from completed analysis.
+- Unreviewed projects show their pinned revision and available GitHub file counts. Source analysis still requires review. Choose a reviewed shortcut for Ruff, inventory and release reports.
+- Administrators can pause public imports or block individual projects. Existing workspaces, quotas and worker permissions remain in force.
+
+See [production results](evidence/deployment/DGX-20261227-10/README.md) and [rollback instructions](docs/deployment.md#public-import-controls-and-rollback).
+
 ## v1.0.1 · Verified developer workspaces
 
 - Follow the email confirmation link to a personal dashboard. First-time verified developers receive audited ordinary scan access. Existing restrictions and administrator roles stay in place.

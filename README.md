@@ -4,11 +4,11 @@
 
 New developers choose a display name and follow the confirmation link in the same browser. Verified new accounts receive a personal workspace automatically. Choose **Add repository**, enter `owner/repository` or a public GitHub HTTPS URL with or without `.git`, then select **Import repository**. A public metadata import needs no operator approval. It shows the branch, commit, primary language and available file counts. Only reviewed projects offer source scans and reports. Use the one-click shortcuts to try them. Missing coverage keeps the affected scores unavailable while preserving findings.
 
-[Try the public demo](https://devguard-x.vercel.app) · [Two-minute walkthrough](START-HERE.md) · [Production checks](evidence/deployment/DGX-20261226-09/README.md) · [Evidence index](evidence/evidence-index.md)
+[Try the public demo](https://devguard-x.vercel.app) · [Two-minute walkthrough](START-HERE.md) · [Production checks](evidence/deployment/DGX-20261227-10/README.md) · [Evidence index](evidence/evidence-index.md)
 
 A Python developer preparing a release has to reconcile lint warnings, security checks, dependency advisories and tools that never ran. A clean lint result can hide missing coverage. DevGuard X records the exact revision and tool results together, explains what blocks a release and turns each finding into a review task.
 
-![The DevGuard X guest overview and its two bundled examples](evidence/deployment/DGX-20261226-09/Guide-1440.png)
+![The DevGuard X guest overview and its two bundled examples](evidence/deployment/DGX-20261227-10/Guide-1440.png)
 
 ## Try it without signing in
 
@@ -17,9 +17,9 @@ A Python developer preparing a release has to reconcile lint warnings, security 
 3. Return to Overview, open **Choose example** and run **Improved scan**. With all three checks complete this separate fixture passes. It cannot establish that Seeded was fixed.
 4. Open **Report & gate** and generate a report. Save JSON or TXT or print to PDF. Use the [policy reference](docs/reports.md) to try stricter conditions.
 
-The free API may need time to wake. Advisory service interruptions can produce **INCOMPLETE**. [Recorded examples](evidence/deployment/DGX-20261226-09/README.md) are available if a live check cannot finish.
+The free API may need time to wake. Advisory service interruptions can produce **INCOMPLETE**. [Recorded examples](evidence/deployment/DGX-20261227-10/README.md) are available if a live check cannot finish.
 
-![Persisted findings, review state and verification steps for the public Seeded example](evidence/deployment/DGX-20261226-09/Intelligence.png)
+![Persisted findings, review state and verification steps for the public Seeded example](evidence/deployment/DGX-20261227-10/Intelligence.png)
 
 ## How it works
 
@@ -43,7 +43,7 @@ Render runs a restricted demo. Visitors can scan the bundled examples and view t
 
 ## Windows quick start
 
-Use Git, Python 3.13 and Node.js 24 in PowerShell. Clone the [repository](https://github.com/Vineet375/DevGuard-X). For a published release select its tag with `git switch --detach v1.0.1`. The original edition remains available at v1.0.0. For main check the [current acceptance record](evidence/deployment/DGX-20261226-09/README.md). From the checkout root install the locked dependencies. No credentials or .env file are needed for the local demonstration. Use a clean shell without cloud settings.
+Use Git, Python 3.13 and Node.js 24 in PowerShell. Clone the [repository](https://github.com/Vineet375/DevGuard-X). For a published release select its tag with `git switch --detach v1.0.2`. The original edition remains available at v1.0.0. For main check the [current acceptance record](evidence/deployment/DGX-20261227-10/README.md). From the checkout root install the locked dependencies. No credentials or .env file are needed for the local demonstration. Use a clean shell without cloud settings.
 
 ```powershell
 python -m venv .venv
@@ -102,4 +102,4 @@ On a finished scan open **Report & gate**. Choose Standard quality, Strict secur
 
 [Release notes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [API guide](docs/api.md) · [Security reporting](SECURITY.md) · [Security review](docs/security-review.md) · [Competition mapping](evidence/judging.md) · [MIT license](LICENSE)
 
-Built for the GeeksforGeeks × OpenAI Build with Codex One-Month Challenge. The [session record](evidence/sessions/DGX-20261226-09.md) covers verification, limitations and the working context for this version.
+Built for the GeeksforGeeks × OpenAI Build with Codex One-Month Challenge. The [session record](evidence/sessions/DGX-20261227-10.md) covers verification, limitations and the working context for this version.

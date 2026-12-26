@@ -1,6 +1,6 @@
 # Evidence index
 
-[Reviewer guide](../START-HERE.md) · [Judging criteria](judging.md) · [Competition acceptance](deployment/DGX-20261226-09/README.md) · [Form notes](../docs/submission.md)
+[Reviewer guide](../START-HERE.md) · [Judging criteria](judging.md) · [Competition acceptance](deployment/DGX-20261227-10/README.md) · [Form notes](../docs/submission.md)
 
 | Lifecycle | Source |
 | --- | --- |
@@ -68,4 +68,4 @@
 
 - [Prompt 09 final checks](deployment/DGX-20261226-09/README.md) include two deployment revisions, a live developer scan and the [verification report](../docs/verification.md).
 
-- [DGX-20261227-10](sessions/DGX-20261227-10.md) · Public metadata imports. [Prompt](prompts/DGX-20261227-10.md), [production authorization](prompts/DGX-20261227-10-steering.md), [responses](responses/DGX-20261227-10.md) and [measurements](metrics/DGX-20261227-10.md).
+- [DGX-20261227-10](sessions/DGX-20261227-10.md) · Public metadata imports. [Prompt](prompts/DGX-20261227-10.md), [production authorization](prompts/DGX-20261227-10-steering.md), [responses](responses/DGX-20261227-10.md) and [measurements](metrics/DGX-20261227-10.md). [Live verification](deployment/DGX-20261227-10/README.md) covers four public projects and both guest examples.

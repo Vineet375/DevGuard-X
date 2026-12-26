@@ -25,7 +25,7 @@ The visible form has no additional project questions. Use this material for a pr
 
 **Originality and use.** The product makes unavailable coverage visible. An approved imported snapshot can score 100 for quality and remain INCOMPLETE. A human review changes the checklist while the measured decision remains tied to the scan.
 
-**User testing.** Testers received a link while the screen asked for a code. After confirmation the old dashboard flow stopped at a profile form. The revised flow uses the confirmation link, creates limited workspaces automatically and explains why some checks cannot be scored. The guest tour remains independent of inbox access.
+**User testing.** Testers received a link while the screen asked for a code. After confirmation the old dashboard flow stopped at a profile form. The revised flow uses the confirmation link, creates limited workspaces automatically and explains why some checks cannot be scored. A later tester could not import Startup_Sphere. Eligible public repositories can now be saved without waiting for an administrator. The guest tour remains independent of inbox access.
 
 **Technology.** Python, FastAPI, SQLAlchemy, SQLite, PostgreSQL, Supabase Auth, React, TypeScript, Vite, Ruff, Bandit, pip-audit, Playwright, Docker and GitHub Actions. Vercel hosts the frontend and Render hosts the API.
 
@@ -35,6 +35,6 @@ The visible form has no additional project questions. Use this material for a pr
 
 **Engineering challenges.** The API separates missing coverage from zero findings. Independent jobs use authenticated, expiring claims and offline analysis. A shared GitHub quota led to a saved-snapshot path. The release workflow checks main before deploying and verifies the running revision afterward.
 
-**Verification.** 188 Python tests, 20 frontend tests and ten standard browser workflows passed locally. See [acceptance](../evidence/deployment/DGX-20261226-09/README.md) for production decisions, historical checks, transient failures and limits. [Setup](../README.md#windows-quick-start) and [evidence generation](../evidence/README.md) are reproducible from a full checkout.
+**Verification.** 193 Python tests, 20 frontend tests and ten standard browser workflows passed locally. See [acceptance](../evidence/deployment/DGX-20261227-10/README.md) for production decisions, historical checks, transient failures and limits. [Setup](../README.md#windows-quick-start) and [evidence generation](../evidence/README.md) are reproducible from a full checkout.
 
-**Limitations.** Free hosting can sleep. Network limits can delay imports or interrupt advisory checks. Public email delivery needs verified SMTP. Imported security coverage remains restricted and independent dispatch is manual. The historical conversation record is partial.
+**Limitations.** Free hosting can sleep. Network limits can delay imports or interrupt advisory checks. Public email delivery needs verified SMTP. Unreviewed projects support metadata only. Imported security coverage remains restricted and independent dispatch is manual. The historical conversation record is partial.

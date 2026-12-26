@@ -1,4 +1,10 @@
-# Prompt 09 · Final verification report
+# Prompt 10 · Public imports
+
+[Acceptance matrix](../evidence/deployment/DGX-20261227-10/README.md) · [Security review](security-review.md#prompt-10-scope-decision) · [Rollback](deployment.md#public-import-controls-and-rollback)
+
+Verified self-service metadata and reviewed analysis on the implementation revision. The local run passed 193 Python tests, 20 frontend tests and ten browser workflows. [CI](https://github.com/Vineet375/DevGuard-X/actions/runs/52000436981) passed all five jobs including the PostgreSQL container check. An ordinary developer saved Startup_Sphere and Click without approval. The GitHub trees contained Python paths. Source analysis remained unavailable for both. MarkupSafe and DevGuard X produced accurate partial reports. Both public fixture decisions and downloads passed on retry.
+
+## Prior milestone · Prompt 09
 
 [Production acceptance matrix](../evidence/deployment/DGX-20261226-09/README.md) · [Release notes](../CHANGELOG.md) · [Test commands](../README.md#verification) · [Rollback](deployment.md#prompt-09-rollout-and-rollback)
 
