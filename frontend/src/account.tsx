@@ -15,7 +15,7 @@ let invalidLink =
   callback &&
   Boolean(
     location.hash ||
-    (location.search && !new URLSearchParams(location.search).get("code")),
+      (location.search && !new URLSearchParams(location.search).get("code")),
   );
 const cooldownKey = "dgx-verification-after";
 function startCooldown() {
@@ -167,9 +167,21 @@ export function useAccount(health?: Health) {
           if (event === "TOKEN_REFRESHED") bindSession(s.access_token);
         });
         dispose = () => listener.data.subscription.unsubscribe();
-        const record = await api<Member>("/account");
+        let record = await api<Member>("/account");
         if (!live) return;
         if (record.uid !== uid) throw Error("Session changed. Sign in again.");
+        // Display text only. Roles and access always come from the API.
+        const name = data.session.user.user_metadata?.display_name;
+        if (
+          !record.name &&
+          record.approved &&
+          typeof name === "string" &&
+          /^[\p{L}\p{N} ._'-]{1,60}$/u.test(name) &&
+          name.trim()
+        ) {
+          record = await api<Member>("/account", "POST", { name: name.trim() });
+          if (!live || record.uid !== uid) return;
+        }
         setUser(record);
         if (
           !record.approved &&
@@ -183,7 +195,7 @@ export function useAccount(health?: Health) {
             location.pathname,
           )
         )
-          go(location.pathname === "/verify" ? "/account" : "/", {
+          go("/", {
             replace: true,
           });
       } catch (e) {
@@ -247,7 +259,7 @@ export function AccountMenu({ session: s }: { session: State }) {
             Sign in
           </Link>
           <Link className="button" to="/register">
-            Create account
+            Create developer account
           </Link>
         </>
       )}
@@ -377,7 +389,8 @@ export function AccountPage({ session: s }: { session: State }) {
     try {
       if (account) {
         await api("/account", "POST", { name: value("name") });
-        notice("Profile saved.");
+        if (user.approved) go("/", { replace: true });
+        else notice("Profile saved.");
         s.reload();
         return;
       }
@@ -419,7 +432,7 @@ export function AccountPage({ session: s }: { session: State }) {
         );
         return;
       }
-      if (verify || reset) {
+      if (reset) {
         const { data, error } = await auth.verifyOtp({
           email,
           token: value("otp"),
@@ -433,10 +446,18 @@ export function AccountPage({ session: s }: { session: State }) {
           return;
         }
       } else if (register) {
+        const name = value("name").trim();
+        if (!/^[\p{L}\p{N} ._'-]{1,60}$/u.test(name))
+          throw Error(
+            "Use letters, numbers, spaces, dots, hyphens, underscores or apostrophes for your display name.",
+          );
         const { data, error } = await auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: site + "/verify" },
+          options: {
+            data: { display_name: name },
+            emailRedirectTo: site + "/verify",
+          },
         });
         if (
           error &&
@@ -462,7 +483,7 @@ export function AccountPage({ session: s }: { session: State }) {
               : "Check your credentials and confirm your email before signing in.",
           );
       }
-      location.replace(verify || register ? "/account" : "/");
+      location.replace("/");
     } catch (e) {
       problem((e as Error).message);
     } finally {
@@ -527,16 +548,15 @@ export function AccountPage({ session: s }: { session: State }) {
         <p>
           {verify ? (
             <>
-              {state?.unconfirmed && <strong>Email not verified. </strong>}Check
-              your inbox and spam folder. Open the newest link in the same
-              browser that requested it. If you already have an account, sign in
-              or reset your password. Use a code only if your email includes
-              one.
+              {state?.unconfirmed && <strong>Email not verified. </strong>}Click
+              the confirmation link in the newest email. Check your spam folder.
+              Open the link in this browser to start your workspace. If you
+              confirmed on another device or already registered, sign in here.
             </>
           ) : forgot ? (
             "Enter the address you used to register."
           ) : register ? (
-            "Confirm your email to create a workspace. An administrator approves repository scans separately."
+            "Choose a display name and confirm your email using the link we send. New verified developers can scan reviewed public projects immediately."
           ) : reset ? (
             user ? (
               "Saving signs you out. If you need to sign in again, request a recovery link."
@@ -560,8 +580,7 @@ export function AccountPage({ session: s }: { session: State }) {
         key={user?.uid ?? "guest"}
         onSubmit={(e) => {
           e.preventDefault();
-          const resend =
-            (e.nativeEvent as SubmitEvent).submitter?.id === "resend";
+          const resend = verify && !account;
           if (resend) {
             const input = e.currentTarget.elements.namedItem(
               "email",
@@ -583,6 +602,17 @@ export function AccountPage({ session: s }: { session: State }) {
           </label>
         ) : (
           <>
+            {register && (
+              <label>
+                Display name
+                <input
+                  name="name"
+                  required
+                  maxLength={60}
+                  autoComplete="nickname"
+                />
+              </label>
+            )}
             {!(reset && user) && (
               <label>
                 Email address
@@ -596,7 +626,7 @@ export function AccountPage({ session: s }: { session: State }) {
                 />
               </label>
             )}
-            {verify || (reset && !user) ? (
+            {reset && !user ? (
               <label>
                 Email code
                 <input
@@ -608,7 +638,8 @@ export function AccountPage({ session: s }: { session: State }) {
                 />
               </label>
             ) : (
-              !forgot && (
+              !forgot &&
+              !verify && (
                 <>
                   <label>
                     Password
@@ -653,23 +684,25 @@ export function AccountPage({ session: s }: { session: State }) {
           </p>
         )}
         {msg && <p role="status">{msg}</p>}
-        <button
-          disabled={sending || (account && user.status === "suspended")}
-          className="primary"
-        >
-          {sending && !resending
-            ? "Please wait…"
-            : account
-              ? "Save profile"
-              : forgot
-                ? "Send recovery email"
-                : verify || (reset && !user)
-                  ? "Verify code"
-                  : reset
-                    ? "Update password"
-                    : title}
-        </button>
-        {verify && (
+        {(!verify || account) && (
+          <button
+            disabled={sending || (account && user.status === "suspended")}
+            className="primary"
+          >
+            {sending && !resending
+              ? "Please wait…"
+              : account
+                ? "Save profile"
+                : forgot
+                  ? "Send recovery email"
+                  : verify || (reset && !user)
+                    ? "Verify code"
+                    : reset
+                      ? "Update password"
+                      : title}
+          </button>
+        )}
+        {verify && !account && (
           <button
             type="submit"
             id="resend"
@@ -705,9 +738,11 @@ export function AccountPage({ session: s }: { session: State }) {
 
 function Administration({ actor }: { actor: Member }) {
   const data = useData<{
-    users: (Member & { scans: number })[];
+    users: (Member & { scans: number; automatic?: boolean })[];
     repositories: string[];
     requests?: (Proposal & { uid: string })[];
+    audit?: { at: string; action: string }[];
+    blocked?: string[];
     states: Record<string, number>;
     pilot?: boolean;
     independent?: {
@@ -773,6 +808,21 @@ function Administration({ actor }: { actor: Member }) {
         </section>
       )}
       <SyntheticPilot enabled={!!data.data.pilot && actor.approved} />
+      <details className="panel prose">
+        <summary>Repository controls and recent audit events</summary>
+        <p>
+          Reviewed list only · 3 imports and 2 scan requests per developer per
+          minute. Independent dispatch stays manual.
+        </p>
+        <p>
+          Blocked projects · {data.data.blocked?.join(", ") || "None recorded"}
+        </p>
+        {data.data.audit?.map((e, i) => (
+          <p key={i}>
+            {new Date(e.at).toLocaleString()} · {e.action}
+          </p>
+        ))}
+      </details>
       <h2>Accounts</h2>
       {data.data.users.map((u) => (
         <div className="panel identity" key={u.uid}>
@@ -782,7 +832,8 @@ function Administration({ actor }: { actor: Member }) {
               {u.admin ? "Administrator" : "Developer"}
             </strong>
             <p>
-              {u.uid} · {u.scans} scans
+              {u.uid} · {u.scans} scans{" "}
+              {u.automatic && "· Automatically provisioned"}
             </p>
           </div>
           <span>{statuses[u.status]}</span>

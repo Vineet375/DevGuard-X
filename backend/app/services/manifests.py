@@ -96,7 +96,16 @@ class Inventory:
         for n, line in lines:
             match = PIN.fullmatch(line)
             if not match:
-                self.reasons["unresolved or unsupported declaration"] += 1
+                if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", line):
+                    reason = "unpinned package"
+                elif re.fullmatch(
+                    r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\s*(?:[<>]=?|~=|!=)[0-9.,!<>=~* ]{1,100}",
+                    line,
+                ):
+                    reason = "version constraint"
+                else:
+                    reason = "unresolved or unsupported declaration"
+                self.reasons[reason] += 1
                 continue
             pin = normalized(match[1]), match[2]
             if len(self.pins) >= 512 and pin not in self.pins:

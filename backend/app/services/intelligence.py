@@ -45,6 +45,7 @@ class Task(Review):
     execution: int | None = None
     scanner: str
     rule: str | None = None
+    title: str | None = None
     severity: (
         Literal["Critical", "High", "Medium", "Low", "Informational", "Unknown"] | None
     ) = None
@@ -75,6 +76,7 @@ class Report(BaseModel):
     decision: Literal["BLOCKED", "INCOMPLETE", "WARNING", "PASSED"]
     summary: str
     explanation: str
+    next_step: str
     uncertainty: str
     tasks: list[Task]
     comparison: Comparison | None
@@ -117,6 +119,22 @@ def finding_task(row, change):
         finding=row.id,
         scanner=row.scanner,
         rule=rule,
+        title={
+            "F401": "Unused import",
+            "F811": "Redefined unused name",
+            "E722": "Bare exception handler",
+            "F841": "Unused variable",
+            "F821": "Undefined name",
+            "invalid-syntax": "Python syntax error",
+            "syntax": "Python syntax error",
+            "B101": "Assertion used for validation",
+            "B324": "Review hash use",
+        }.get(
+            rule,
+            "Dependency advisory"
+            if core.policy_tool(row.scanner) == "pip-audit"
+            else "Review diagnostic",
+        ),
         severity=row.severity,
         component=f"{component} · line {row.line}",
         impact=guidance["impact"],
@@ -212,6 +230,22 @@ def build(db, scan):
             + "."
         )
     summary = f"{len(scan.findings)} findings · {blockers} blocking · {len(core.TOOLS) - len(missing)} of {len(core.TOOLS)} categories covered"
+    syntax = {
+        f.path
+        for f in scan.findings
+        if f.scanner == "Ruff" and f.rule in {"invalid-syntax", "syntax"}
+    }
+    if syntax:
+        explanation += f" Python syntax errors affected {len(syntax)} file(s). Findings from readable code still apply."
+    if missing:
+        explanation += " Incomplete categories are not scored. Zero blockers cannot clear missing checks."
+    next_step = (
+        "Fix the first syntax error in each affected file. Repeat the same profile."
+        if syntax
+        else tasks[0].action
+        if tasks
+        else "Review the selected scope and save the release report."
+    )
     uncertainty = "Manual review does not resolve scanner evidence. Compare a subsequent scan with matching coverage, version and profile. A missing fingerprint alone cannot prove a fix."
     return Report(
         scan=scan.id,
@@ -221,6 +255,7 @@ def build(db, scan):
         decision=decision,
         summary=summary,
         explanation=explanation,
+        next_step=next_step,
         uncertainty=uncertainty,
         tasks=tasks,
         comparison=prior,

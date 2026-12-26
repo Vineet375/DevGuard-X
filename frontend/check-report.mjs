@@ -24,7 +24,11 @@ export async function verifyReport(page, folder, label) {
     const dl = page.waitForEvent("download");
     await page.getByRole("button", { name, exact: true }).click();
     const file = folder + label + "." + ext;
-    await (await dl).saveAs(file);
+    const downloaded = await dl;
+    expect(downloaded.suggestedFilename()).toBe(
+      "devguard-release-" + r.scan + "." + ext,
+    );
+    await downloaded.saveAs(file);
     const raw = readFileSync(file, "utf8");
     if (ext === "json") expect(JSON.parse(raw)).toEqual(snapshot);
     else
@@ -32,6 +36,8 @@ export async function verifyReport(page, folder, label) {
         r.sha,
         r.release.decision,
         r.repository,
+        r.next_step,
+        r.execution_status,
         snapshot.sha256,
         ...r.tasks.map((t) => t.reference),
       ])

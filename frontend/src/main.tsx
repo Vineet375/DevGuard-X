@@ -64,6 +64,7 @@ function App() {
   const [modal, show] = useState<"add" | Repo | null>(null),
     [error, problem] = useState(""),
     [busy, wait] = useState(false);
+  const [eligibility, eligibilityStatus] = useState("");
   const [quota, setQuota] = useState("");
   async function checkQuota() {
     wait(true);
@@ -123,6 +124,7 @@ function App() {
   }, [location]);
   useEffect(() => {
     problem("");
+    eligibilityStatus("");
     if (modal) dialog.current?.showModal();
     else dialog.current?.close();
   }, [modal]);
@@ -477,7 +479,28 @@ function App() {
                     " PyPI checks are limited to DevGuard X's own backend lock."}
                 </p>
                 {owner && (
-                  <p>Approved repositories · {approved.join(" or ")}</p>
+                  <div className="quickImport">
+                    <strong>Reviewed projects · import directly</strong>
+                    {approved.map((slug) => (
+                      <button
+                        key={slug}
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          action(async () => {
+                            const repo = await api<Repo>(
+                              "/repositories",
+                              "POST",
+                              { url: slug },
+                            );
+                            go("/repositories/" + repo.id);
+                          })
+                        }
+                      >
+                        Import {slug}
+                      </button>
+                    ))}
+                  </div>
                 )}
                 <form
                   onSubmit={(e) => {
@@ -493,6 +516,38 @@ function App() {
                       problem(
                         "Use https://github.com/owner/repository without credentials or query parameters.",
                       );
+                      return;
+                    }
+                    if (
+                      (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
+                        "value",
+                      ) === "check"
+                    ) {
+                      wait(true);
+                      problem("");
+                      eligibilityStatus("Checking repository policy…");
+                      void api<{ status: string; repository?: number }>(
+                        "/eligibility",
+                        "POST",
+                        { url },
+                      )
+                        .then((result) => {
+                          eligibilityStatus(
+                            result.status +
+                              (result.status === "Eligible"
+                                ? " · Import to verify public visibility and size. Python files are validated at scan time."
+                                : result.repository
+                                  ? " · Open it in Repositories."
+                                  : result.status === "Repository blocked"
+                                    ? " · Choose another project."
+                                    : " · Request a review or choose a listed project."),
+                          );
+                        })
+                        .catch((e) => {
+                          problem((e as Error).message);
+                          eligibilityStatus("");
+                        })
+                        .finally(() => wait(false));
                       return;
                     }
                     const request =
@@ -519,9 +574,20 @@ function App() {
                       type="text"
                       maxLength={200}
                       name="url"
+                      readOnly={busy}
+                      onChange={() => {
+                        eligibilityStatus("");
+                        problem("");
+                      }}
                       placeholder="https://github.com/owner/repository"
                     />
                   </label>
+                  {owner && (
+                    <button value="check" disabled={busy}>
+                      Check eligibility
+                    </button>
+                  )}
+                  {eligibility && <p role="status">{eligibility}</p>}
                   <button disabled={busy} className="primary">
                     <Plus />
                     {busy ? "Importing..." : "Import repository"}
@@ -529,9 +595,8 @@ function App() {
                   {owner && (
                     <>
                       <p>
-                        Outside the approved list? Ask an administrator to
-                        review the public repository for all approved
-                        developers.
+                        Other public projects need a safety review before they
+                        can use this shared worker.
                       </p>
                       <button value="request" disabled={busy}>
                         Request approval

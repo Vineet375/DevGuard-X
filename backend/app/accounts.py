@@ -85,9 +85,17 @@ def overview(db):
         ).all()
     )
     states = dict(db.execute(select(Scan.status, func.count()).group_by(Scan.status)).all())
+    events = db.scalars(select(Audit).order_by(Audit.id.desc()).limit(25))
+    provisioned = set(
+        db.scalars(select(Audit.target).where(Audit.action == "verified-workspace"))
+    )
     return dict(
+        audit=[dict(at=e.created, action=e.action) for e in events],
+        blocked=list(db.scalars(select(Policy.slug).where(Policy.enabled.is_(False)))),
         users=[
-            dict(**view(u), scans=usage.get("u:" + u.uid, 0))
+            dict(
+                **view(u), automatic=u.uid in provisioned, scans=usage.get("u:" + u.uid, 0)
+            )
             for u in db.scalars(select(Account).order_by(Account.created.desc()))
         ],
         repositories=access.names(db),
@@ -231,6 +239,32 @@ def requests_for(db, review=False):
         )
         for r in db.scalars(query.order_by(RepositoryRequest.id.desc()))
     ]
+
+
+def eligibility(db, body):
+    user = member(db, scan=True)
+    if not demo.allowance(user.uid, "eligibility", 12):
+        raise HTTPException(429, "Rate limit reached. Retry in a minute.")
+    try:
+        slug = snapshots.parse_url(body.url)
+    except snapshots.Invalid as exc:
+        raise HTTPException(422, str(exc)) from None
+    allowed = access.approved(slug, db)
+    if allowed:
+        existing = db.scalar(
+            demo.visible(db, Repository).where(func.lower(Repository.slug) == slug.lower())
+        )
+        return dict(
+            status="Already imported" if existing else "Eligible",
+            slug=allowed,
+            repository=existing.id if existing else None,
+        )
+    blocked = db.scalar(
+        select(Policy).where(
+            func.lower(Policy.slug) == slug.lower(), Policy.enabled.is_(False)
+        )
+    )
+    return dict(status="Repository blocked" if blocked else "Review required")
 
 
 def propose(db, body):

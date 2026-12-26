@@ -4,6 +4,8 @@ from .. import core
 def explain(row, generate):
     tips = {
         "F401": "Remove the unused import if it has no required side effects. Check that the module still loads in your trusted environment.",
+        "F811": "Keep the intended definition, rename distinct bindings and test each caller.",
+        "syntax": "Fix the first parse error and repeat the same profile before relying on the file.",
         "F821": "Check the spelling and scope of the undefined name. Add the intended import or define the value before use, then test the affected path.",
         "F841": "Remove the unused assignment or use the value. Preserve any required side effects of the expression.",
         "E722": "Catch the expected exception types explicitly and test both the normal and error paths.",
@@ -24,6 +26,12 @@ def explain(row, generate):
         "Bandit": "This pattern can weaken checks if the affected code is relied on for security.",
         "pip-audit": "The declared version matches an advisory. Reachability is unverified.",
     }[core.policy_tool(row.scanner)]
+    if row.rule in ("syntax", "invalid-syntax"):
+        impact = "The parser could not read this file reliably. Other diagnostics may still be useful."
+    if row.rule == "F811":
+        impact = "A later binding replaces the earlier one before it is used."
+    if row.rule == "E722":
+        impact = "A bare handler can hide unexpected failures and interrupts."
     if row.rule == "F401":
         impact = (
             "An unused import adds noise and can trigger unintended module side effects."

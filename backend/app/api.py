@@ -128,6 +128,11 @@ def github_quota(db: DB):
         raise HTTPException(503, "GitHub quota information unavailable.") from None
 
 
+@router.post("/eligibility")
+def eligibility(body: accounts.Proposal, db: DB):
+    return accounts.eligibility(db, body)
+
+
 @router.post("/repository-requests", status_code=201)
 def propose(body: accounts.Proposal, db: DB):
     return accounts.propose(db, body)
@@ -162,7 +167,7 @@ def import_repository(body: s.Import, db: Session) -> s.Repo:
             slug = access.approved(slug, db)
             if not slug:
                 raise HTTPException(403, "Choose a repository from the approved list.")
-            if not demo.allowance(db.info["uid"], "import", 3):
+            if not demo.allowance(db.info["uid"], "import", 3) or not demo.imports.allow():
                 raise HTTPException(429, "Import limit reached. Retry in a minute.")
         if db.scalar(
             demo.visible(db, Repository).where(func.lower(Repository.slug) == slug.lower())

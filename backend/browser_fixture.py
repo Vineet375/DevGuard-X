@@ -25,12 +25,13 @@ if __name__ == "__main__":
         initialize(Base.metadata)
         with Session.begin() as db:
             db.add(Account(uid=uid, approved=True))
+            db.add(Account(uid=uid[:-1] + "3", approved=False))
             db.add(Account(uid=uid[:-1] + "2", approved=True))
 
         def provider(token, key):
             subject = token.split(".")[1]
             if (
-                subject not in {uid, uid[:-1] + "2", uid[:-1] + "3"}
+                subject not in {uid, uid[:-1] + "2", uid[:-1] + "3", uid[:-1] + "4"}
                 or token != "test." + subject + ".fixture"
             ):
                 raise identity.reject()

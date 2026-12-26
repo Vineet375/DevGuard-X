@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from app import access, core, demo
 from app.main import app
-from app.models import Repository, Session
+from app.models import Account, Repository, Session
 from app.services import snapshots
 from fastapi.testclient import TestClient
 
@@ -24,6 +24,31 @@ def check_requests(client, headers, root, second, demo_headers):
         assert client.get(quota, headers=demo_headers).status_code == 403
         check.assert_not_called()
         assert client.get(quota, headers=root).json() == {"remaining": 0}
+    check = "/api/eligibility"
+    public = {"url": "pallets/markupsafe"}
+    for h in (second, demo_headers):
+        assert client.post(check, headers=h, json=public).status_code == 403
+    with patch.object(snapshots, "github_head") as github:
+        assert (
+            client.post(check, headers=headers, json=public).json()["status"] == "Eligible"
+        )
+        assert (
+            client.post(check, headers=headers, json={"url": "sample/test"}).json()[
+                "status"
+            ]
+            == "Repository blocked"
+        )
+        assert (
+            client.post(check, headers=headers, json={"url": "unknown/sample"}).json()[
+                "status"
+            ]
+            == "Review required"
+        )
+        assert (
+            client.post(check, headers=headers, json={"url": "file:///tmp"}).status_code
+            == 422
+        )
+        github.assert_not_called()
     path = "/api/repository-requests"
     proposal = {"url": "https://github.com/example/widget.git"}
     for h in [second, demo_headers]:
@@ -102,6 +127,25 @@ def check_accounts(client, demo_headers):
                 "demo@example.invalid",
             ),
         ):
+            # Preserve an existing pending record. A completely new identity
+            # receives ordinary workspace access exactly once.
+            with Session.begin() as db:
+                db.add(Account(uid=dev))
+            for _ in range(2):
+                first = client.get(route, headers=second).json()
+                assert first["approved"] and not first["admin"] and first["verified"]
+                assert client.get("/api/admin", headers=second).status_code == 403
+            overview = client.get("/api/admin", headers=root).json()
+            assert next(u for u in overview["users"] if u["uid"] == other)["automatic"]
+            with Session() as db:
+                from app.models import Audit
+
+                assert (
+                    db.query(Audit)
+                    .filter_by(target=other, action="verified-workspace")
+                    .count()
+                    == 1
+                )
             user = client.get(route, headers=headers).json()
             assert not user["admin"] and not user["approved"]
             assert user["status"] == "pending" and user["verified"]
@@ -177,6 +221,15 @@ def check_accounts(client, demo_headers):
                 "sample/test"
                 not in client.get(route, headers=headers).json()["repositories"]
             )
+            assert (
+                client.post(
+                    "/api/admin/accounts/" + other,
+                    json={**allow, "approved": False},
+                    headers=root,
+                ).status_code
+                == 200
+            )
+            assert client.get(route, headers=second).json()["status"] == "revoked"
             check_requests(client, headers, root, second, demo_headers)
             check_scanning(client, headers, demo_headers, second)
             assert (
@@ -251,8 +304,32 @@ def check_scanning(client, headers, demo_headers, second):
             )
         remote.assert_not_called()
         body = {"url": "https://github.com/pallets/markupsafe"}
-        response = client.post(path, json=body, headers=headers)
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        ready = Barrier(2)
+
+        def lookup(*args):
+            ready.wait(timeout=10)
+            return "main", "a" * 40, {"github_id": "9"}
+
+        remote.side_effect = lookup
+        # Isolate the two simultaneous requests from later quota scenarios.
+        with (
+            patch.object(demo, "user_limits", {}),
+            ThreadPoolExecutor(max_workers=2) as pool,
+        ):
+            attempts = list(
+                pool.map(lambda _: client.post(path, json=body, headers=headers), range(2))
+            )
+        remote.side_effect = None
+        assert sorted(r.status_code for r in attempts) == [201, 409]
+        response = next(r for r in attempts if r.status_code == 201)
         assert response.status_code == 201
+        assert (
+            client.post("/api/eligibility", headers=headers, json=body).json()["repository"]
+            == response.json()["id"]
+        )
         owner_path = path + "/" + str(response.json()["id"])
         assert client.post(path, json=body, headers=headers).status_code == 409
         assert client.get(owner_path, headers=demo_headers).status_code == 404

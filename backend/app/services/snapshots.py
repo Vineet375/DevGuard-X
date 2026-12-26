@@ -128,15 +128,18 @@ def github_head(slug, revision=None):
         validate_branch(requested)
     base = "https://api.github.com/repos/" + slug
     meta = json.loads(fetch(base))
+    if meta["private"] is not False or meta["visibility"] != "public":
+        raise Invalid("Private repository. Choose a public project.")
+    if type(meta["size"]) is not int or not 0 <= meta["size"] <= 50000:
+        raise Invalid(
+            "Repository too large or missing size. Choose a project up to 50,000 KiB."
+        )
     if (
-        meta["private"] is not False
-        or meta["visibility"] != "public"
-        or meta["full_name"].lower() != slug.lower()
+        meta["full_name"].lower() != slug.lower()
         or type(meta["id"]) is not int
         or meta["id"] < 1
-        or not 0 <= meta["size"] <= 50000
     ):
-        raise Invalid("Expected a public repository up to 50,000 KiB.")
+        raise Invalid("Repository identity changed. Check the owner and name.")
     default = validate_branch(meta["default_branch"])
     branch = requested or default
     result = json.loads(fetch(base + "/branches/" + quote(branch, safe="")))
@@ -261,7 +264,7 @@ def extract(payload, profile="full"):
     if time.monotonic() > deadline:
         raise Invalid("Archive extraction timed out.")
     if not files:
-        raise Invalid("No supported Python files found.")
+        raise Invalid("No supported Python files found. Choose a Python repository.")
     return files
 
 

@@ -61,3 +61,5 @@
 - [DGX-20261225-07A](sessions/DGX-20261225-07A.md) completes [production acceptance](deployment/DGX-20261225-07/README.md) with public screenshots, signed-in coverage checks, [application token and latency measurements](metrics/DGX-20261225-07A.md) and delivery automation.
 
 - [DGX-20261225-08](sessions/DGX-20261225-08.md) covers public release reports, CLI gates and the guided demo. [Request](prompts/DGX-20261225-08.md), [form and tag approval](prompts/DGX-20261225-08-steering.md), [responses](responses/DGX-20261225-08.md) and [measurements](metrics/DGX-20261225-08.md).
+
+- [DGX-20261226-09](sessions/DGX-20261226-09.md) covers the eight lifecycle stages for verified onboarding, reviewed imports and partial evidence. [Owner feedback](prompts/DGX-20261226-09.md) and [verification](metrics/DGX-20261226-09.md).

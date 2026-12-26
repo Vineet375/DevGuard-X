@@ -25,3 +25,9 @@ No confirmed high or critical issue remained in the reviewed changes. A clean te
 - **Delivery.** Reviewed restricted workflow permissions, pinned actions, CI-only secrets and deployment after main-tip checks. The deployment job does not check out code. Audit every outgoing Git diff. Historical signature checks cover common credential formats and embedded credentials. They cannot cover every token format or certify private working copies.
 
 Use the commands in the [README](../README.md). Regression sources include backend/tests/test_reports.py, backend/tests_demo.py, backend/tests_queue.py, backend/tests/test_release_intelligence.py and frontend/demo-e2e/demo.spec.ts. Results, dependency lookup limitations and production observations are in the [session record](../evidence/sessions/DGX-20261225-08.md).
+
+## Prompt 09 review
+
+Production catalog inspection found 16 private tables, nine with RLS and zero direct browser-role SELECT grants. No DDL or privilege change. Account approval is limited to a new row following identity and live session validation. Editable metadata supplies display text only. Policy checks do not fetch user destinations. Per-account and global quotas still limit work. Shared-host resource contention, email delivery and stale external dependencies remain operational risks.
+
+The [workflow dispatch endpoint](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event) requires repository Actions write for fine-grained tokens. A repository-wide credential is broader than the intended worker. No credential requested or added. Automatic dispatch and unreviewed project execution remain disabled.

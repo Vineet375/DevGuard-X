@@ -36,6 +36,18 @@ export interface Snapshot {
     finished: string;
     generated: string;
     environment: string;
+    execution_status?: string;
+    selected?: number | null;
+    excluded?: number | null;
+    syntax_files?: number;
+    inventory?: {
+      manifests: number;
+      declarations?: number;
+      pins: number;
+      unresolved?: number;
+      reasons: Record<string, number>;
+    } | null;
+    next_step?: string;
     limitations: string;
     guidance: string;
     release: {
@@ -51,6 +63,7 @@ export interface Snapshot {
       version: string;
       status: string;
       state: string;
+      required?: boolean;
       analysed: number | null;
       eligible: number | null;
       units: string | null;
@@ -87,7 +100,7 @@ const templates = {
 type Template = keyof typeof templates;
 const distribution = (values: Record<string, number | null>) =>
   Object.entries(values)
-    .map(([k, v]) => k + " " + (v ?? "unavailable"))
+    .map(([k, v]) => k + " " + (v ?? "Not scored"))
     .join("  ·  ") || "None";
 function comparison(c: Report["comparison"]) {
   return c?.tools.length
@@ -118,6 +131,7 @@ function coverage(e: Snapshot["report"]["executions"][number]) {
     e.status +
     " · " +
     e.state +
+    (e.required === false ? " · Not required by selected gate" : "") +
     (e.eligible == null
       ? ""
       : " · " +
@@ -137,6 +151,7 @@ function task(t: Snapshot["report"]["tasks"][number]) {
     t.reference,
     t.scanner,
     t.rule,
+    t.title,
     t.severity,
     t.file ? t.file + " · line " + t.line : t.component,
     t.execution ? "Execution #" + t.execution : null,
@@ -145,6 +160,38 @@ function task(t: Snapshot["report"]["tasks"][number]) {
   ]
     .filter(Boolean)
     .join(" · ");
+}
+function context(r: Snapshot["report"]) {
+  const v = r.inventory;
+  return [
+    r.next_step && "Next step · " + r.next_step,
+    r.execution_status &&
+      "Execution · " +
+        r.execution_status +
+        (r.selected != null
+          ? " · " +
+            r.selected +
+            " selected · " +
+            r.excluded +
+            " excluded · " +
+            r.syntax_files +
+            " files with syntax errors"
+          : ""),
+    v &&
+      "Inventory · " +
+        v.manifests +
+        " manifests · " +
+        (v.declarations ?? "unknown") +
+        " declarations · " +
+        v.pins +
+        " distinct exact numeric pins · " +
+        (v.unresolved ?? "unknown") +
+        " unresolved. " +
+        Object.entries(v.reasons)
+          .map(([k, n]) => k + " × " + n)
+          .join(" · ") +
+        " · Transitive coverage unknown. Only completed advisory checks count toward dependency coverage.",
+  ].filter((x): x is string => !!x);
 }
 function settings(g: Gate) {
   return (
@@ -172,6 +219,7 @@ export function textReport({ report: r, sha256 }: Snapshot) {
     r.release.decision,
     r.release.summary,
     r.release.explanation,
+    ...context(r),
     distribution(r.release.scores),
     "Severity · " + distribution(r.release.severity),
     r.limitations,
@@ -391,7 +439,7 @@ export function ReleaseReport() {
             <p>
               Started {r.started} · Finished {r.finished}
             </p>
-            <p>{r.environment}</p>
+
             <div className="verdict">
               <strong>
                 Release <Badge value={r.release.decision} />
@@ -399,6 +447,9 @@ export function ReleaseReport() {
               <b>{r.release.summary}</b>
             </div>
             <p>{r.release.explanation}</p>
+            {context(r).map((line) => (
+              <p key={line}>{line}</p>
+            ))}
             <p>{distribution(r.release.scores)}</p>
             <p>Severity · {distribution(r.release.severity)}</p>
             <h2>Scanner coverage</h2>
@@ -434,6 +485,8 @@ export function ReleaseReport() {
               </div>
             ))}
             <div className="reportFooter">
+              <strong>Technical appendix</strong> · {r.environment}
+              <br />
               Generated {r.generated}
               <br />
               JSON payload SHA-256 · <code>{value.sha256}</code>

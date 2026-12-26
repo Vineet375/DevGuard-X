@@ -209,3 +209,15 @@ def test_complete_scoped_dependency_result(monkeypatch):
     run, rows = project_lock.check(inventory({project_lock.LOCK: "alpha==1.0"}), item)
     assert run.coverage.state == "Complete" and run.status == "Completed"
     assert assess([run], rows).scores["Dependencies"] == 92
+
+
+def test_distinguish_constraints_from_unpinned():
+    summary = inventory(
+        {"requirements-dev.txt": "one>=1.0,<2\ntwo\nthree==2.1\n-r base.txt"}
+    ).summary()
+    assert summary["unresolved"] == 3 and summary["pins"] == 1
+    assert summary["reasons"] == {
+        "unpinned package": 1,
+        "version constraint": 1,
+        "unresolved or unsupported declaration": 1,
+    }

@@ -4,7 +4,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import BoundedSemaphore, Lock
 
-from ..access import PROJECT
+from .. import core
+from ..access import PROJECT, permitted
 from ..core import MODE, RENDER, REVISION, TOOLS
 from ..models import Repository, Scan, Session, now
 from ..scanners import execute, item, project_lock
@@ -58,6 +59,10 @@ def matches(current, scan):
     )
 
 
+def authorized(repo):
+    return not core.DEMO or bool(repo.demo) or permitted(repo.visitor, repo.slug)
+
+
 def advance(scan, expected, state):
     with Session.begin() as db:
         current = db.get(Scan, scan.id)
@@ -100,6 +105,8 @@ def process(scan_id):
                     return
                 stage = "Downloading"
             files = snapshot(repo, scan.sha, folder, scan.selection.profile)
+            if not authorized(repo):
+                raise Invalid("Access changed before analysis.")
             if not advance(scan, stage, "Analyzing"):
                 return
             for tool in TOOLS:
@@ -119,12 +126,15 @@ def process(scan_id):
         if not advance(scan, "Analyzing", "Assessing"):
             return
         assessment = assess(runs, rows)
-        with Session.begin() as db:
+        with lock, Session.begin() as db:
             current = db.get(Scan, scan_id)
             if not current or current.status != "Assessing" or current.finished:
                 return
             if not matches(current, scan) or current.repo_id != repo.id:
                 fail(current, "Scan identity changed. Results discarded.")
+                return
+            if not authorized(repo):
+                fail(current, "Access changed. Results discarded.")
                 return
             current.files = len(files)
             if current.trace:

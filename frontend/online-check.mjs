@@ -48,7 +48,7 @@ try {
   ).status();
   expect(report.legacyCredential).toBe(401);
   await expect(page.getByText("Owner sign in")).toHaveCount(0);
-  await page.getByRole("link", { name: "Create account" }).click();
+  await page.getByRole("link", { name: "Create developer account" }).click();
   await page.getByLabel("Email address").waitFor();
   await page.screenshot({ path: output + "Register.png", fullPage: true });
   const password = page.getByLabel("Password", { exact: true });

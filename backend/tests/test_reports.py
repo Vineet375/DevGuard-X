@@ -150,3 +150,55 @@ def test_new_policy(client):
     assert gate(scan, plan, policy)["outcome"] == "BLOCKED"
     task.change = "Persistent"
     assert gate(scan, plan, policy)["outcome"] == "PASSED"
+
+
+def test_incomplete_report_with_syntax_and_inventory(client):
+    from app.models import Finding, Selection
+
+    url = missing(client)
+    with Session.begin() as db:
+        scan = db.query(Scan).one()
+        scan.selection = Selection(
+            profile="full",
+            config="fixture",
+            excluded=3,
+            inventory=dict(
+                manifests=1,
+                pins=0,
+                declarations=2,
+                unresolved=2,
+                reasons={"unpinned package": 2},
+            ),
+        )
+        scan.files = 2
+        for i, rule in enumerate(["invalid-syntax", "F811", "E722", "F401"]):
+            db.add(
+                Finding(
+                    repo_id=scan.repo_id,
+                    scan_id=scan.id,
+                    scanner="Ruff",
+                    category="Code Quality",
+                    rule=rule,
+                    path="sources/" + ("a" * 190) + ".py",
+                    line=i + 1,
+                    title="fixture",
+                    description="fixture",
+                    reference="fixture",
+                    evidence="fixture",
+                    severity="Medium",
+                )
+            )
+    report = client.post(url + "/report", json={}).json()["report"]
+    assert report["selected"] == 2 and report["excluded"] == 3
+    assert report["inventory"]["unresolved"] == 2 and report["syntax_files"] == 1
+    assert report["gate"]["outcome"] == "INCOMPLETE"
+    assert report["release"]["scores"]["Overall"] is None
+    assert "syntax" in report["next_step"]
+    assert {t["title"] for t in report["tasks"] if t["finding"]} == {
+        "Unused import",
+        "Redefined unused name",
+        "Bare exception handler",
+        "Python syntax error",
+    }
+    assert len([t for t in report["tasks"] if t["priority"] == "Gap"]) == 3
+    assert client.get(url + "/intelligence").json()["next_step"] == report["next_step"]

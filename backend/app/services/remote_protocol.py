@@ -21,6 +21,8 @@ REASONS = {
     "no exact declarations",
     "unresolved or unsupported declaration",
     "pin limit",
+    "unpinned package",
+    "version constraint",
 }
 
 
@@ -150,6 +152,8 @@ def validate(report, manifest, profile, version):
         inventory["unresolved"]
         == reasons.get("unresolved or unsupported declaration", 0)
         + reasons.get("pin limit", 0)
+        + reasons.get("unpinned package", 0)
+        + reasons.get("version constraint", 0)
     )
     rows = report["findings"]
     require(type(rows) is list and len(rows) <= 1500)

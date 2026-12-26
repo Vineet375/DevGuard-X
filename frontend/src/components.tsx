@@ -156,7 +156,7 @@ export function ScanTable({
               <td>
                 <Badge value={s.status} />
               </td>
-              <td>{s.release?.scores.Overall ?? "—"}</td>
+              <td>{s.release?.scores.Overall ?? "Not scored"}</td>
               <td>
                 <Badge value={s.release?.status} />
               </td>

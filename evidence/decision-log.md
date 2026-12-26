@@ -19,3 +19,5 @@ DGX-20261223-05A · Retained public Playwright screenshots and selected scan fie
 - DGX-20261224-06 · Manual owner workflow with request-bound OIDC and a one-use claim. No dispatch credential. Limit admission to approved hosted administrators and MarkupSafe.
 
 - DGX-20261225-06A · Kept private browser context out of public evidence. Switched to owner-configured CI hook after native deployment failed to start.
+
+- DGX-20261226-09 · Owner reported misleading code entry and approval delays. Use link verification and atomic approval for new identities only. Preserve historical restrictions. Review required outside curated list because worker isolation remains insufficient. Retain findings and explain unavailable scores.

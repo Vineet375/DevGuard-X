@@ -35,3 +35,7 @@ Invoke-RestMethod "$url/report" -Method Post -ContentType application/json -Body
 | POST /scans/{id}/cancel | Authorized cancellation under [job rules](scanner-execution.md) |
 
 Production uses an opaque guest session header or a validated Supabase bearer token. Authorization, approval and quotas apply server-side. Check missing or invalid sessions (401), denied operations (403), invisible records (404), conflicts (409), validation (422) and throttling (429) before attempting a new request. A 202 means only that work was accepted. Read the terminal coverage and release assessment separately. A successful HTTP response can contain BLOCKED or INCOMPLETE.
+
+## Eligibility check
+
+POST /api/eligibility with the signed-in session and a JSON url field containing a GitHub URL or owner/repository. The result reports Eligible, Already imported, Repository blocked or Review required. Only an existing visible import includes its repository ID. An eligible policy decision still requires GitHub verification on import and bounded Python selection during scanning. The endpoint allows twelve checks per developer per minute.

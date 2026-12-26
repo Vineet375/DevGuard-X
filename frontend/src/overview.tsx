@@ -91,8 +91,9 @@ export function Overview({
             Is this release <em>ready?</em>
           </h1>
           <p>
-            Run three checks on a Python example. See what blocks release,
-            review a fix and export the evidence. No sign-in required.
+            Explore the live demo. Run three checks on a Python example. See
+            what blocks release, review a fix and export the evidence. No
+            sign-in required.
           </p>
           <div className="actions">
             <button
@@ -254,7 +255,11 @@ export function Overview({
                     <Link key={s.id} to={"/scans/" + s.id}>
                       <GitBranch />
                       <span>{s.slug}</span>
-                      <b>{s.release?.scores.Overall ?? "—"} / 100</b>
+                      <b>
+                        {s.release?.scores.Overall == null
+                          ? "Not scored"
+                          : s.release.scores.Overall + " / 100"}
+                      </b>
                       <Badge value={s.release?.status || s.status} />
                     </Link>
                   ))}

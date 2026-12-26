@@ -152,6 +152,8 @@ def build(db, scan, policy):
             dict(
                 id=run.id,
                 scanner=run.scanner,
+                required=policy.template != "quality"
+                or core.policy_tool(run.scanner) == "Ruff",
                 version=safe(run.version),
                 status=run.status,
                 state=c.state if c else "Unrecorded",
@@ -161,9 +163,24 @@ def build(db, scan, policy):
                 units=c.units if c else None,
             )
         )
+    inventory = scan.selection.inventory if scan.selection else None
     payload = dict(
+        execution_status=scan.status,
+        next_step=plan.next_step,
+        selected=scan.files
+        if scan.selection and scan.selection.excluded is not None
+        else None,
+        excluded=scan.selection.excluded if scan.selection else None,
+        inventory=inventory,
+        syntax_files=len(
+            {
+                f.path
+                for f in scan.findings
+                if f.scanner == "Ruff" and f.rule in ("syntax", "invalid-syntax")
+            }
+        ),
         product="DevGuard X",
-        schema_version="1.0",
+        schema_version="1.1",
         generated=now(),
         scan=scan.id,
         repository=safe(scan.slug),

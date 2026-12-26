@@ -2,6 +2,8 @@
 
 **Detect. Explain. Verify. Release.**
 
+New developers choose a display name and follow the confirmation link in the same browser. Verified new accounts receive a personal workspace automatically. Select **Add repository** for one-click imports of reviewed projects or **Check eligibility** for a GitHub URL. Projects outside the list still require review. Missing coverage keeps the affected scores unavailable while preserving findings.
+
 [Try the public demo](https://devguard-x.vercel.app) · [Two-minute walkthrough](START-HERE.md) · [Production checks](evidence/deployment/DGX-20261225-08/README.md) · [Evidence index](evidence/evidence-index.md)
 
 A Python developer preparing a release has to reconcile lint warnings, security checks, dependency advisories and tools that never ran. A clean lint result can hide missing coverage. DevGuard X records the exact revision and tool results together, explains what blocks a release and turns each finding into a review task.

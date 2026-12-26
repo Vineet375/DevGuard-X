@@ -1624,3 +1624,61 @@ article > .identity {
     flex: 1 1 auto;
   }
 }
+.outcome {
+  padding: 22px 24px;
+  display: grid;
+  gap: 10px;
+  border-top: 3px solid #559aff;
+  overflow-wrap: anywhere;
+}
+.outcome > div,
+.quickImport {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.outcome span,
+.outcome p {
+  font-size: 14px;
+  color: #c0d1e6;
+  line-height: 1.6;
+}
+.outcome h2 {
+  font-size: clamp(19px, 2.1vw, 26px);
+  letter-spacing: -0.025em;
+}
+.metric .unscored {
+  font-size: 17px;
+  color: #c5d5ec;
+}
+.quickImport {
+  justify-content: flex-start;
+  margin: 15px 0;
+}
+.quickImport strong {
+  width: 100%;
+}
+.quickImport button,
+.reportTask,
+.paper,
+.management p {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  min-width: 0;
+}
+.snapshot summary,
+.management summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 6px 0;
+}
+@media print {
+  .paper {
+    overflow: visible;
+  }
+  .reportTask strong {
+    overflow-wrap: anywhere;
+  }
+}

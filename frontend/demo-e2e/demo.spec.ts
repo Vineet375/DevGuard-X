@@ -86,7 +86,19 @@ test("guest guide, keyboard navigation, gate templates and export parity", async
   await expect(page.getByText("Scanner coverage")).toBeVisible({
     timeout: 90000,
   });
+  await page.evaluate(() => {
+    const original = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (value) => {
+      if (value instanceof Blob)
+        document.body.dataset.downloads =
+          (document.body.dataset.downloads ?? "") + value.type + "|";
+      return original(value);
+    };
+  });
   const report = await verifyReport(page, "test-results-local/", "Guest");
+  expect(await page.locator("body").getAttribute("data-downloads")).toBe(
+    "application/json|text/plain;charset=utf-8|",
+  );
   expect(report.report.repository).toBe("synthetic/seeded");
   expect(["INCOMPLETE", "BLOCKED"]).toContain(report.report.gate.outcome);
   expect(
@@ -103,6 +115,32 @@ test("guest guide, keyboard navigation, gate templates and export parity", async
   await expect(page.getByLabel("Block new findings")).toBeChecked();
   await page.getByRole("button", { name: "Generate report" }).click();
   await expect(page.locator(".paper")).toContainText("No compatible baseline");
+  // Layout stress only. Never publish the simulated page as scan evidence.
+  await page
+    .locator(".reportTask")
+    .first()
+    .evaluate((row) => {
+      for (let i = 0; i < 40; i++) {
+        const copy = row.cloneNode(true) as HTMLElement;
+        copy.querySelector("strong")!.textContent =
+          "Layout sample " + i + " / " + "deep-path/".repeat(24) + "module.py";
+        copy.querySelector("p")!.textContent =
+          "Illustrative remediation and verification. ".repeat(14);
+        row.parentElement!.insertBefore(copy, row);
+      }
+    });
+  await page.emulateMedia({ media: "print" });
+  expect(
+    await page
+      .locator(".reportTask")
+      .evaluateAll((rows) =>
+        rows.every((r) => r.scrollWidth <= r.clientWidth + 1),
+      ),
+  ).toBe(true);
+  await page.pdf({
+    path: "test-results-local/layout-only.pdf",
+    preferCSSPageSize: true,
+  });
 });
 
 async function fakeAuth(page: import("@playwright/test").Page, suffix = "1") {
@@ -111,7 +149,8 @@ async function fakeAuth(page: import("@playwright/test").Page, suffix = "1") {
     id,
     email: "developer@example.invalid",
     app_metadata: {},
-    user_metadata: {},
+    user_metadata:
+      suffix === "4" ? { display_name: "New tester", admin: true } : {},
     aud: "authenticated",
     created_at: new Date().toISOString(),
   };
@@ -141,6 +180,7 @@ test("registration, verification, recovery and reset forms", async ({
 }) => {
   await fakeAuth(page);
   await page.goto("/register");
+  await page.getByLabel("Display name").fill("New tester");
   await page.getByLabel("Email address").fill("developer@example.invalid");
   const pw = page.getByLabel("Password", { exact: true });
   await pw.fill("abcde");
@@ -151,7 +191,8 @@ test("registration, verification, recovery and reset forms", async ({
   await pw.fill("abcdef");
   await expect(page.getByText(/Fair ·/)).toBeVisible();
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByLabel("Email code")).toBeVisible();
+  await expect(page.getByLabel("Email code")).toHaveCount(0);
+  await expect(page.getByText(/Click the confirmation link/)).toBeVisible();
   await expect(
     page.getByRole("button", { name: /Resend available/ }),
   ).toBeDisabled();
@@ -201,6 +242,12 @@ test("approved workspace, URL validation and sign-out", async ({ page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("button", { name: "Add repository" }).click();
   await expect(page.getByText("Seeded scan")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Import pallets/markupsafe" }),
+  ).toBeVisible();
+  await page.getByLabel("GitHub URL").fill("pallets/markupsafe");
+  await page.getByRole("button", { name: "Check eligibility" }).click();
+  await expect(page.getByText(/Eligible · Import/)).toBeVisible();
   await page.getByLabel("GitHub URL").fill("https://example.org/org/repo");
   await page.getByRole("button", { name: "Import repository" }).click();
   await expect(page.getByRole("alert")).toContainText("Use https://github.com");
@@ -288,10 +335,19 @@ test("expired confirmation, PKCE resend and same-browser verification", async ({
     page.getByRole("button", { name: /Resend available/ }),
   ).toBeDisabled();
   const callback = await page.context().newPage();
-  await fakeAuth(callback);
-  await callback.goto("/verify?code=fixture");
-  await expect(callback).toHaveURL(/\/account$/);
+  await fakeAuth(callback, "4");
+  await callback.goto("/verify?code=fixture&next=https://example.invalid");
+  await expect(callback).toHaveURL("http://127.0.0.1:15173/");
+  await expect(callback.getByText("Access management")).toHaveCount(0);
+  await callback.getByRole("link", { name: "New tester" }).click();
   await expect(callback.getByText("Email verified")).toBeVisible();
+  await expect(callback.getByText("Scanning enabled")).toBeVisible();
+  await callback.getByLabel("Display name").fill("Updated tester");
+  await callback.getByRole("button", { name: "Save profile" }).click();
+  await expect(callback).toHaveURL("http://127.0.0.1:15173/");
+  await expect(
+    callback.getByRole("link", { name: "Updated tester" }),
+  ).toBeVisible();
 });
 
 test("unconfirmed login guides users to resend and respects provider limits", async ({

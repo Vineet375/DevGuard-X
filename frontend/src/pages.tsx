@@ -141,7 +141,7 @@ export function Repositories({
                       ? "Quality " +
                         r.latest.release.scores["Code Quality"] +
                         "/100"
-                      : "Unscored"}
+                      : "Not scored"}
                 </span>
               )}
               <Badge value={r.latest?.release?.status || r.latest?.status} />
@@ -458,6 +458,7 @@ export function Results({
   if (!state.data) return <Load state={state} />;
   const s = state.data,
     r = s.release;
+  const quality = s.executions?.find((x) => x.scanner === "Ruff")?.coverage;
   const time = timings(s);
   const exhausted = !!s.remote?.failure && s.remote.attempt >= 2;
   return (
@@ -491,6 +492,46 @@ export function Results({
             : "Repeat scan"}
         </button>
       </Heading>
+      {r && (
+        <section className="panel outcome" aria-label="Release summary">
+          <div>
+            <strong>{s.slug}</strong>
+            <span>
+              {s.branch} · {s.sha.slice(0, 12)} · {s.status}
+            </span>
+          </div>
+          <h2>
+            {r.status === "INCOMPLETE"
+              ? "Hold release · checks missing"
+              : r.status === "BLOCKED"
+                ? "Hold release · findings need attention"
+                : r.status === "PASSED"
+                  ? "Ready under the recorded policy"
+                  : "Review quality before release"}
+          </h2>
+          <p>
+            {Object.values(r.counts).reduce((a, b) => a + b, 0)} findings ·{" "}
+            {Object.entries(r.counts)
+              .map(([k, v]) => k + " " + v)
+              .join(" · ") || "No recorded issues"}
+          </p>
+          {quality && (
+            <p>
+              Quality · {quality.analysed} of {quality.eligible} {quality.units}{" "}
+              analysed · {quality.state}
+            </p>
+          )}
+          {r.status === "INCOMPLETE" && (
+            <p>
+              Unfinished checks have no score. Keep the findings below.{" "}
+              {quality?.state === "Partial"
+                ? "Check syntax errors first and repeat the same profile. "
+                : ""}
+              Review remaining gaps before approving a release.
+            </p>
+          )}
+        </section>
+      )}
       <div className="panel info">
         <Badge value={s.status} />
         <code>
@@ -509,75 +550,77 @@ export function Results({
       </div>
       {s.trace && (
         <section className="panel prose snapshot">
-          <h3>Execution history</h3>
-          <p>
-            {s.trace.environment}
-            {s.trace.github_id && " · GitHub #" + s.trace.github_id}
-          </p>
-          {time.queue && (
+          <details>
+            <summary>Execution history</summary>
             <p>
-              Queued for {time.queue}
-              {time.processing && " · Processing " + time.processing}
+              {s.trace.environment}
+              {s.trace.github_id && " · GitHub #" + s.trace.github_id}
             </p>
-          )}
-          {s.remote && (
-            <>
+            {time.queue && (
               <p>
-                Attempt {s.remote.attempt} of 2 · Ruff{" "}
-                {s.remote.scanner_version}{" "}
-                {s.remote.digest && (
+                Queued for {time.queue}
+                {time.processing && " · Processing " + time.processing}
+              </p>
+            )}
+            {s.remote && (
+              <>
+                <p>
+                  Attempt {s.remote.attempt} of 2 · Ruff{" "}
+                  {s.remote.scanner_version}{" "}
+                  {s.remote.digest && (
+                    <>
+                      · Result SHA-256{" "}
+                      <code title={s.remote.digest}>
+                        {s.remote.digest.slice(0, 12)}
+                      </code>
+                    </>
+                  )}
+                </p>
+                {active(s) && (
                   <>
-                    · Result SHA-256{" "}
-                    <code title={s.remote.digest}>
-                      {s.remote.digest.slice(0, 12)}
-                    </code>
+                    <p>
+                      {s.remote.claimed
+                        ? "Worker lease ends"
+                        : "Run Independent quality on main in GitHub Actions by"}{" "}
+                      {new Date(s.remote.expires).toLocaleTimeString()}.
+                      Cancellation discards results. Work already underway may
+                      finish offline.
+                    </p>
+                    <button onClick={cancel}>Cancel independent scan</button>
                   </>
                 )}
-              </p>
-              {active(s) && (
-                <>
+                {error && <p role="alert">{error}</p>}
+                {s.remote.failure && !exhausted && (
                   <p>
-                    {s.remote.claimed
-                      ? "Worker lease ends"
-                      : "Run Independent quality on main in GitHub Actions by"}{" "}
-                    {new Date(s.remote.expires).toLocaleTimeString()}.
-                    Cancellation discards results. Work already underway may
-                    finish offline.
+                    Only the latest failed or cancelled job can be retried once.
+                    Each retry requires a new workflow dispatch and counts
+                    toward your quota.
                   </p>
-                  <button onClick={cancel}>Cancel independent scan</button>
-                </>
-              )}
-              {error && <p role="alert">{error}</p>}
-              {s.remote.failure && !exhausted && (
-                <p>
-                  Only the latest failed or cancelled job can be retried once.
-                  Each retry requires a new workflow dispatch and counts toward
-                  your quota.
-                </p>
-              )}
-            </>
-          )}
-          <ol className="timeline">
-            {s.trace.events.map((e) => (
-              <li key={e.state}>
-                <strong>{e.state}</strong>
-                <time dateTime={e.at} title={e.at}>
-                  {new Date(e.at).toLocaleTimeString()}
-                </time>
-              </li>
-            ))}
-          </ol>
-          {s.trace.discovery && (
-            <p>
-              {s.trace.discovery.files} files discovered ·{" "}
-              {s.trace.discovery.non_python} outside Python analysis ·{" "}
-              {Object.entries(s.trace.discovery.extensions)
-                .map(([k, n]) => k + " × " + n)
-                .join(" · ")}
-              {Object.keys(s.trace.discovery.extensions).length === 12 &&
-                " (top 12)"}
-            </p>
-          )}
+                )}
+              </>
+            )}
+            <ol className="timeline">
+              {s.trace.events.map((e) => (
+                <li key={e.state}>
+                  <strong>{e.state}</strong>
+                  <time dateTime={e.at} title={e.at}>
+                    {new Date(e.at).toLocaleTimeString()}
+                  </time>
+                </li>
+              ))}
+            </ol>
+            {s.trace.discovery && (
+              <p>
+                {s.trace.discovery.files} files discovered ·{" "}
+                {s.trace.discovery.non_python} outside Python analysis ·{" "}
+                {Object.entries(s.trace.discovery.extensions)
+                  .map(([k, n]) => k + " × " + n)
+                  .join(" · ")}
+                {Object.keys(s.trace.discovery.extensions).length === 12 &&
+                  " (top 12)"}
+              </p>
+            )}
+          </details>
         </section>
       )}
       {s.selection?.inventory && (
@@ -592,6 +635,11 @@ export function Results({
                 " declarations inspected · " +
                 s.selection.inventory.unresolved +
                 " unresolved"}
+          </p>
+          <p>
+            Inventory counts declarations. Ranges and unpinned packages need a
+            resolved version. Transitive coverage is unknown. See scanner
+            coverage for actual advisory checks.
           </p>
           {Object.entries(s.selection.inventory.reasons).map(([reason, n]) => (
             <p key={reason}>
@@ -661,7 +709,13 @@ export function Results({
                     <div>
                       <span>{k}</span>
                       <b>
-                        {r.scores[k] ?? "—"} <small>/ 100</small>
+                        {r.scores[k] == null ? (
+                          <small className="unscored">Not scored</small>
+                        ) : (
+                          <>
+                            {r.scores[k]} <small>/ 100</small>
+                          </>
+                        )}
                       </b>
                     </div>
                   </div>

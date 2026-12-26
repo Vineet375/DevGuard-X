@@ -13,7 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from . import core, demo
-from .models import Account
+from .models import Account, Audit
 
 PROJECT_URL = "https://jlqgrflhkamrfgcocjpw.supabase.co"
 ISSUER = PROJECT_URL + "/auth/v1"
@@ -96,8 +96,11 @@ def identify(request, db):
         raise reject()
     account = db.get(Account, uid)
     if not account:
-        account = Account(uid=uid)
+        # Only the winning first insert can approve a new verified identity.
+        # Existing rows include legacy denials and must never be upgraded here.
+        account = Account(uid=uid, approved=True, admin=False)
         db.add(account)
+        db.add(Audit(actor=uid, target=uid, action="verified-workspace"))
         try:
             db.commit()
         except IntegrityError:

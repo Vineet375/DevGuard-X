@@ -20,6 +20,7 @@ export interface Task {
   priority: "P0" | "P1" | "P2" | "P3" | "Gap";
   scanner: string;
   rule: string | null;
+  title?: string;
   severity: string | null;
   component: string;
   impact: string;
@@ -38,6 +39,7 @@ export interface Report {
   decision: string;
   summary: string;
   explanation: string;
+  next_step?: string;
   uncertainty: string;
   tasks: Task[];
   comparison: {
@@ -184,6 +186,12 @@ export function Intelligence({
             <strong>Why {r.decision.toLowerCase()}? </strong>
             {r.explanation}
           </p>
+          {!compact && r.next_step && (
+            <p>
+              <strong>Next step · </strong>
+              {r.next_step}
+            </p>
+          )}
         </div>
         {compact && (
           <Link className="button" to={base}>
@@ -194,7 +202,7 @@ export function Intelligence({
       {compact ? (
         r.tasks[0] && (
           <p className="inext">
-            First step · {reference(r.tasks[0], r)} · {r.tasks[0].action}
+            First step · {r.next_step ?? r.tasks[0].action}
           </p>
         )
       ) : (
@@ -265,8 +273,11 @@ export function Intelligence({
                 <ChevronRight />
                 <span className={"ipri " + t.priority}>{t.priority}</span>
                 <span>
-                  <strong>{t.rule ?? t.scanner + " coverage"}</strong> ·{" "}
-                  {reference(t, r)}
+                  <strong>
+                    {t.rule ?? t.scanner + " coverage"}
+                    {t.title && " · " + t.title}
+                  </strong>{" "}
+                  · {reference(t, r)}
                   <small>
                     {t.scanner} · {t.component}
                     {t.severity ? " · " + t.severity : ""}

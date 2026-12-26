@@ -53,3 +53,7 @@ For an existing import, Scan saved submits saved=true with the displayed branch 
 ## Snapshot delivery
 
 [Reports and policies](reports.md) consume the same authorized assessment, comparison and review data. The latest scan list groups visible scan IDs by repository, then fetches the selected rows and assessments in batches. The dashboard query regression test uses 12 synthetic repositories. The browser renders the first 50 filtered findings and offers additional batches. Loading further rows makes no new scanner requests.
+
+## Verified access and curated eligibility
+
+New confirmed identities receive a private workspace and audited ordinary scan access on first creation. The shared worker remains limited to curated projects. Checking eligibility evaluates the current server list with blocks applied, then checks for an existing workspace import. It never contacts a supplied destination. Import verifies GitHub metadata and rechecks authorization. Execution validates the immutable snapshot and selected files. Permission changes detected after download or before publication stop the job. The independent MarkupSafe pilot retains manual dispatch.
