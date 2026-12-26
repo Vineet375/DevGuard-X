@@ -9,3 +9,17 @@ Disposable production developer registration and authorization for one reviewed 
 > Yes, I’ll register and authorize those checks
 
 The public prompt removes the private case reference and observations. The original attachment is retained locally outside tracked paths.
+
+Administrator tab ready
+
+> Confirm
+
+Owner observations after deployment
+
+> I've tried to register a new profile but when i clicked verification email it showed expired when I clicked resend I didn't recevied a new email
+
+> Registration or delivery is blocked
+
+> it says Check your credentials and confirm your email before signing in.
+
+> it did not opened it showed Check your credentials and confirm your email before signing in.

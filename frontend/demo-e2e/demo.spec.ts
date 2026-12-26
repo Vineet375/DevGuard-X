@@ -316,7 +316,7 @@ test("expired confirmation, PKCE resend and same-browser verification", async ({
 }) => {
   await fakeAuth(page);
   await page.goto("/verify?error_code=otp_expired#error=access_denied");
-  await expect(page.getByRole("alert")).toContainText("invalid, expired");
+  await expect(page.getByRole("alert")).toContainText("already be confirmed");
   await expect(page).toHaveURL(/\/verify$/);
   await page.getByLabel("Email address").fill("developer@example.invalid");
   const request = page.waitForRequest(
@@ -348,6 +348,39 @@ test("expired confirmation, PKCE resend and same-browser verification", async ({
   await expect(
     callback.getByRole("link", { name: "Updated tester" }),
   ).toBeVisible();
+});
+
+test("signup opens the dashboard in a second tab and offers sign-in outside the original browser", async ({
+  page,
+  browser,
+}) => {
+  await fakeAuth(page);
+  await page.goto("/register");
+  await page.getByLabel("Display name").fill("New tester");
+  await page.getByLabel("Email address").fill("developer@example.invalid");
+  await page.getByLabel("Password", { exact: true }).fill("browser fixture");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText(/Click the confirmation link/)).toBeVisible();
+  const callback = await page.context().newPage();
+  await fakeAuth(callback, "4");
+  await callback.goto("/verify?code=fixture&sb_flow_id=missing-flow");
+  await expect(callback.getByRole("alert")).toContainText(
+    "already be confirmed",
+  );
+  await callback.goto("/verify?code=fixture");
+  await expect(callback).toHaveURL("http://127.0.0.1:15173/");
+  await expect(
+    callback.getByRole("button", { name: "Sign out" }),
+  ).toBeVisible();
+
+  const other = await browser.newPage({ baseURL: "http://127.0.0.1:15173" });
+  await fakeAuth(other);
+  await other.goto("/verify?code=fixture");
+  await expect(other).toHaveURL("http://127.0.0.1:15173/verify");
+  await expect(other.getByRole("alert")).toContainText("already be confirmed");
+  await other.getByRole("link", { name: "Sign in with your password" }).click();
+  await expect(other.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await other.close();
 });
 
 test("unconfirmed login guides users to resend and respects provider limits", async ({

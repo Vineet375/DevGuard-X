@@ -11,11 +11,14 @@ const project = "https://jlqgrflhkamrfgcocjpw.supabase.co";
 const storageKey = "dgx-account-v1";
 const path = location.pathname;
 const callback = ["/verify", "/reset"].includes(path);
+const flowId = callback
+  ? new URLSearchParams(location.search).get("sb_flow_id")
+  : null;
 let invalidLink =
   callback &&
   Boolean(
     location.hash ||
-      (location.search && !new URLSearchParams(location.search).get("code")),
+    (location.search && !new URLSearchParams(location.search).get("code")),
   );
 const cooldownKey = "dgx-verification-after";
 function startCooldown() {
@@ -140,12 +143,16 @@ export function useAccount(health?: Health) {
         if (!live) return;
         if (invalidLink) {
           invalidLink = false;
+          code = null;
           setLinkError(true);
         }
         if (code) {
           const received = code;
           code = null;
-          const { error } = await sdk.auth.exchangeCodeForSession(received);
+          const { error } = await sdk.auth.exchangeCodeForSession(
+            received,
+            flowId === null ? undefined : { flowId },
+          );
           if (error) setLinkError(true);
         }
         const { data, error } = await sdk.auth.getSession();
@@ -406,7 +413,7 @@ export function AccountPage({ session: s }: { session: State }) {
         });
         if (error) throw Error(deliveryError(error));
         notice(
-          "Request accepted. If verification is needed, check your inbox and spam folder for the newest link.",
+          "Request accepted. Only unconfirmed accounts can receive another confirmation email. Try signing in if you already opened the link.",
         );
         return;
       }
@@ -495,7 +502,23 @@ export function AccountPage({ session: s }: { session: State }) {
     <section className="panel access">
       <Icon size={30} color="var(--blue)" />
       <h1>{title}</h1>
-      {(verify || reset) && s.linkError && (
+      {verify && !account && s.linkError && !state?.unconfirmed && (
+        <div role="alert" className="problem">
+          <p>
+            We couldn’t finish signing you in. Your email may already be
+            confirmed. A link can be used once and needs the browser profile
+            where you registered.
+          </p>
+          <Link className="button primary" to="/login">
+            Sign in with your password
+          </Link>
+          <p>
+            If sign-in says your email is unverified, request a new link.
+            Confirmed accounts won’t receive another confirmation email.
+          </p>
+        </div>
+      )}
+      {reset && s.linkError && (
         <p role="alert" className="problem">
           This link is invalid, expired or already used. Try signing in if you
           verified your email, or request a fresh link in this browser.
@@ -546,17 +569,18 @@ export function AccountPage({ session: s }: { session: State }) {
         </>
       ) : (
         <p>
-          {verify ? (
+          {verify && s.linkError && !state?.unconfirmed ? null : verify ? (
             <>
               {state?.unconfirmed && <strong>Email not verified. </strong>}Click
               the confirmation link in the newest email. Check your spam folder.
-              Open the link in this browser to start your workspace. If you
-              confirmed on another device or already registered, sign in here.
+              Open the link in this browser profile to start your workspace. If
+              you confirmed on another device or already registered, sign in
+              here.
             </>
           ) : forgot ? (
             "Enter the address you used to register."
           ) : register ? (
-            "Choose a display name and confirm your email using the link we send. New verified developers can scan reviewed public projects immediately."
+            "Choose a display name. Open the confirmation link in this same browser profile. New verified developers can scan reviewed public projects immediately."
           ) : reset ? (
             user ? (
               "Saving signs you out. If you need to sign in again, request a recovery link."

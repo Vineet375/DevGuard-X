@@ -21,3 +21,5 @@ DGX-20261223-05A · Retained public Playwright screenshots and selected scan fie
 - DGX-20261225-06A · Kept private browser context out of public evidence. Switched to owner-configured CI hook after native deployment failed to start.
 
 - DGX-20261226-09 · Owner reported misleading code entry and approval delays. Use link verification and atomic approval for new identities only. Preserve historical restrictions. Review required outside curated list because worker isolation remains insufficient. Retain findings and explain unavailable scores.
+
+- DGX-20261226-09 · The owner received a confirmation but saw an expired-link message. A provider confirmation did not yield a browser sign-in. Prioritize password sign-in on failed exchange. Keep verification required and avoid revealing account existence. Do not infer the cause from aggregate logs.

@@ -63,3 +63,5 @@
 - [DGX-20261225-08](sessions/DGX-20261225-08.md) covers public release reports, CLI gates and the guided demo. [Request](prompts/DGX-20261225-08.md), [form and tag approval](prompts/DGX-20261225-08-steering.md), [responses](responses/DGX-20261225-08.md) and [measurements](metrics/DGX-20261225-08.md).
 
 - [DGX-20261226-09](sessions/DGX-20261226-09.md) covers the eight lifecycle stages for verified onboarding, reviewed imports and partial evidence. [Owner feedback](prompts/DGX-20261226-09.md) and [verification](metrics/DGX-20261226-09.md).
+
+- [Live confirmation diagnosis](sessions/DGX-20261226-09.md#production-feedback) links the first rollout, [owner observations](prompts/DGX-20261226-09-steering.md) and [recovery guidance](../docs/authentication.md#when-the-email-was-confirmed-but-the-dashboard-did-not-open).

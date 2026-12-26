@@ -101,8 +101,11 @@ try {
   report.recoveryForm = true;
   await page.screenshot({ path: output + "Recovery.png", fullPage: true });
   await page.goto(site + "/verify?error_code=otp_expired#error=access_denied");
-  await expect(page.getByRole("alert")).toContainText("invalid, expired");
+  await expect(page.getByRole("alert")).toContainText("already be confirmed");
   await expect(page).toHaveURL(site + "/verify");
+  await expect(
+    page.getByRole("link", { name: "Sign in with your password" }),
+  ).toHaveAttribute("href", "/login");
   await expect(
     page.getByRole("button", { name: "Resend verification email" }),
   ).toBeVisible();

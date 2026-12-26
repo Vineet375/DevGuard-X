@@ -37,3 +37,9 @@ Account repositories use u: followed by the verified UUID. Existing 64-hex guest
 ## Profile completion
 
 The sign-up form sends only a display name in editable profile metadata. After the PKCE exchange the client validates this text and uses the name-only profile endpoint if the stored name is blank. Profile edits for active users return to the dashboard. Role fields are rejected. Account creation and its verified-workspace audit event commit together. A concurrent first login that loses the unique-key race reads the existing row. No startup migration or mass approval. Suspended, revoked and existing pending users retain their state.
+
+## When the email was confirmed but the dashboard did not open
+
+A confirmation and a signed-in browser session are separate events. Start by signing in with the original credentials. A repeated signup may be acknowledged without replacing a password or delivering mail. If the password is lost, use Forgot password in the requesting browser. Only request a new confirmation when sign-in indicates an unconfirmed address. A successful resend response does not prove a message was sent.
+
+The client removes callback parameters before rendering and passes a supplied flow ID to the SDK for an exact verifier lookup. Mixed fragments and authorization codes are rejected. Only a validated session can open the workspace. Keep confirmation and recovery in the original browser profile. A second device may confirm the address without completing the [PKCE exchange](https://supabase.com/docs/guides/auth/sessions/pkce-flow). [Email prefetching](https://supabase.com/docs/guides/auth/auth-email-templates) is another possible cause of single-use link failures. Request counts alone cannot distinguish those cases. Never forward a link for troubleshooting.
