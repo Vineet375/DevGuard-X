@@ -76,3 +76,7 @@ The Verify local job also requires real passing and blocking [fixture gates](rep
 ## Optional owner workspace
 
 This historical name in early deployment records referred to a retired feature. Never provision legacy owner keys. Current administrator access requires a verified Supabase account and the private server UUID. See [authentication](authentication.md).
+
+## Prompt 09 rollout and rollback
+
+No new environment variables, account migration or worker credential. Verify all jobs, public health revision and Vercel production metadata. Browser and API should match before registering a fresh user. Public email still requires appropriate SMTP setup. If rollback is necessary, retain database records, restore the previous verified application through the reviewed delivery process and recheck the prior approved list. The v1.0.0 tag remains unchanged. A code rollback does not undo legitimately provisioned accounts or audit events. Review any affected grants separately.

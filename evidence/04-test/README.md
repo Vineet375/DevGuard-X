@@ -29,3 +29,5 @@ Seeded demo returned two Bandit, one Ruff and five distinct pip-audit findings. 
 - DGX-20261224-06 · 152 pytest, 18 frontend and seven browser tests passed locally. See the session for the corrected ZIP case and remaining hosted checks.
 
 - DGX-20261225-06A · Live independent Ruff completed 12/12. Overall remained INCOMPLETE. Production demo blocked seeded at 74 and passed improved at 100.
+
+- [Prompt 09](../deployment/DGX-20261226-09/README.md) · 188 Python tests, 20 frontend tests and ten browser workflows passed. Production exposed an incomplete confirmation exchange. Password recovery allowed the remaining developer checks.

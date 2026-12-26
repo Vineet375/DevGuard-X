@@ -23,3 +23,17 @@ Owner observations after deployment
 > it says Check your credentials and confirm your email before signing in.
 
 > it did not opened it showed Check your credentials and confirm your email before signing in.
+
+Owner observation after password recovery
+
+> Yes after resetting the password I was ogged in and redirected to the dashbaord
+
+The owner supplied the updated [project instructions](../../AGENTS.md) and requested continuation.
+
+> Continue
+
+Fresh registration after the callback update
+
+> I’ll test with a fresh address
+
+> Yes, the dashboard opened automatically

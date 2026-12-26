@@ -6,6 +6,10 @@ Can a project with a perfect quality score still be unready to ship? [A real Mar
 
 [Open the public demo](https://devguard-x.vercel.app) · [Source and history](https://github.com/Vineet375/DevGuard-X) · [Local setup](README.md#windows-quick-start) · [Release notes](CHANGELOG.md)
 
+## What changed after user testing
+
+[Prompt 09](evidence/sessions/DGX-20261226-09.md) records the move to link-based signup guidance, automatic verified workspaces and policy checks for curated imports. No account is needed for this tour. A partial scan keeps the readable findings visible. **Not scored** means the evidence is insufficient to assign a number. See the [latest production checks](evidence/deployment/DGX-20261226-09/README.md).
+
 ## Two to three minutes with the public demo
 
 These are suggested speaking times. Allow extra time for free hosting to wake and for advisory lookups. No registration, email or key required.

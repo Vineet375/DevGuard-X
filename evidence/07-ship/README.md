@@ -31,3 +31,5 @@ git status -sb
 ```
 
 The remote SHA matched the local merge at this checkpoint. Later milestones advance main.
+
+[Prompt 09 rollout](../deployment/DGX-20261226-09/README.md) covers both live application revisions, the guest walkthrough and controlled production acceptance.

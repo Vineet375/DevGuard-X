@@ -38,3 +38,5 @@ DGX-20261223-05A · Live DevGuard X URL import and MarkupSafe scan verified. Pri
 - DGX-20261225-06A · CI-gated hook delivery verified at 3d83f22. Read recovery and eight Playwright checks passed locally.
 
 - DGX-20261226-09 · Initial implementation and local verification complete. Production acceptance follows separately.
+
+- DGX-20261226-09 · [Production acceptance](deployment/DGX-20261226-09/README.md) complete with limitations. Initial confirmation failed to open a session. Fresh registration completed automatically on the retest. Developer import, scan, history, report downloads and role checks passed.

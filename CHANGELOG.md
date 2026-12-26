@@ -1,5 +1,16 @@
 # Release notes
 
+## v1.0.1 · Verified developer workspaces
+
+- Follow the email confirmation link to a personal dashboard. First-time verified developers receive audited ordinary scan access. Existing restrictions and administrator roles stay in place.
+- Import a reviewed project directly and scan its saved revision. The server checks permissions again during execution. New projects still need review because the shared worker cannot isolate arbitrary snapshots.
+- See the distinction between execution, coverage and release readiness. Reports keep findings visible, label missing scores, explain the next step and include selection and syntax details.
+- Use the public walkthrough without an account. Seeded blocked at 74, Improved passed at 100, and MarkupSafe scored 100 for quality while the overall decision stayed INCOMPLETE.
+
+Imported projects receive Ruff and static inventory. Bandit remains limited to bundled examples. External dependency advisory coverage has not expanded. Independent GitHub Actions dispatch stays manual. Email delivery depends on the configured sender and its quotas. No new service, database migration or secret is required.
+
+[Production results and initial callback failure](evidence/deployment/DGX-20261226-09/README.md) · [Verification](docs/verification.md) · [Setup](README.md#windows-quick-start)
+
 ## v1.0.0 · Competition edition
 
 [Live demo](https://devguard-x.vercel.app) · [Local setup](README.md#windows-quick-start) · [Guide](START-HERE.md)

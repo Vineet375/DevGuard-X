@@ -1,6 +1,8 @@
 # Competition evidence map
 
-Weights come from the owner brief. They describe the criteria only. Follow the [index](evidence-index.md) for the timeline and [current acceptance record](deployment/DGX-20261225-08/README.md) for release verification.
+The [owner’s acceptance findings](prompts/DGX-20261226-09.md) led to [verified developer provisioning and readable partial results](https://github.com/Vineet375/DevGuard-X/commit/9564c0c97245164168c579591365a079801568e3). See [regressions and corrections](sessions/DGX-20261226-09.md), [measurement limits](metrics/DGX-20261226-09.md) and [production scope](deployment/DGX-20261226-09/README.md). Automation covers role provisioning, curated eligibility checks and CI deployment. Independent dispatch and review of new projects stay manual.
+
+Weights come from the owner brief. They describe the criteria only. Follow the [index](evidence-index.md) for the timeline and [v1.0.0 acceptance record](deployment/DGX-20261225-08/README.md) for release verification.
 
 | Criterion | Capability | Implementation | Verification and source | Remaining weakness |
 | --- | --- | --- | --- | --- |

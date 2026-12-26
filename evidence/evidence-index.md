@@ -1,6 +1,6 @@
 # Evidence index
 
-[Reviewer guide](../START-HERE.md) · [Judging criteria](judging.md) · [Competition acceptance](deployment/DGX-20261225-08/README.md) · [Form notes](../docs/submission.md)
+[Reviewer guide](../START-HERE.md) · [Judging criteria](judging.md) · [Competition acceptance](deployment/DGX-20261226-09/README.md) · [Form notes](../docs/submission.md)
 
 | Lifecycle | Source |
 | --- | --- |
@@ -65,3 +65,5 @@
 - [DGX-20261226-09](sessions/DGX-20261226-09.md) covers the eight lifecycle stages for verified onboarding, reviewed imports and partial evidence. [Owner feedback](prompts/DGX-20261226-09.md) and [verification](metrics/DGX-20261226-09.md).
 
 - [Live confirmation diagnosis](sessions/DGX-20261226-09.md#production-feedback) links the first rollout, [owner observations](prompts/DGX-20261226-09-steering.md) and [recovery guidance](../docs/authentication.md#when-the-email-was-confirmed-but-the-dashboard-did-not-open).
+
+- [Prompt 09 final checks](deployment/DGX-20261226-09/README.md) include two deployment revisions, a live developer scan and the [verification report](../docs/verification.md).
