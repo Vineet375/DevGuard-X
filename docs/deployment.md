@@ -80,3 +80,7 @@ This historical name in early deployment records referred to a retired feature. 
 ## Prompt 09 rollout and rollback
 
 No new environment variables, account migration or worker credential. Verify all jobs, public health revision and Vercel production metadata. Browser and API should match before registering a fresh user. Public email still requires appropriate SMTP setup. If rollback is necessary, retain database records, restore the previous verified application through the reviewed delivery process and recheck the prior approved list. The v1.0.0 tag remains unchanged. A code rollback does not undo legitimately provisioned accounts or audit events. Review any affected grants separately.
+
+## Public import controls and rollback
+
+Open public imports start enabled for approved accounts. In Access management, disable public imports to stop new metadata-only additions. Use Block repository to hide a named project and deny import and scanning. Existing approvals, suspensions and quotas continue to apply. The switch persists in the private audit log. Preserve the log and all repository rows. No additional environment variable, migration, service or secret. For rollback restore v1.0.1 through the verified delivery workflow and check both aliases. That version filters repository reads to the reviewed list. Restore v1.0.2 to show unblocked metadata records again.

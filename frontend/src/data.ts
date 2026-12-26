@@ -77,12 +77,14 @@ export interface Scan {
   }[];
 }
 export interface Repo {
+  metadata_only?: boolean;
   info?: {
     details: {
       description: string;
       default_branch: string;
       tip: string;
       github_id: string;
+      discovery?: { files: number; python: number } | null;
       updated: string;
       visibility: string;
       language: string | null;

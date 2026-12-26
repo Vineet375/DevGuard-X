@@ -42,7 +42,7 @@ def check_requests(client, headers, root, second, demo_headers):
             client.post(check, headers=headers, json={"url": "unknown/sample"}).json()[
                 "status"
             ]
-            == "Review required"
+            == "Metadata only"
         )
         assert (
             client.post(check, headers=headers, json={"url": "file:///tmp"}).status_code
@@ -231,6 +231,11 @@ def check_accounts(client, demo_headers):
             )
             assert client.get(route, headers=second).json()["status"] == "revoked"
             check_requests(client, headers, root, second, demo_headers)
+            with (
+                patch.object(demo, "user_limits", {}),
+                patch.object(demo, "imports", demo.Budget(20)),
+            ):
+                check_public(client, headers, root, second, demo_headers)
             check_scanning(client, headers, demo_headers, second)
             assert (
                 client.post(
@@ -251,6 +256,12 @@ def check_accounts(client, demo_headers):
                 client.post(grant, json=pause, headers=root).json()["status"] == "suspended"
             )
             assert client.get(path, headers=headers).status_code == 403
+            assert (
+                client.post(
+                    path, headers=headers, json={"url": "sample/public"}
+                ).status_code
+                == 403
+            )
             assert client.get(route, headers=headers).json()["status"] == "suspended"
             assert (
                 client.post(
@@ -283,6 +294,115 @@ def check_accounts(client, demo_headers):
             )
 
 
+def check_public(client, headers, root, revoked, guest):
+    import json
+
+    path = "/api/repositories"
+    switch = "/api/admin/public-imports"
+    body = {"url": "https://github.com/sample/public.git"}
+
+    def payload(url):
+        assert url.startswith("https://api.github.com/repos/sample/public")
+        if "/git/trees/" in url:
+            assert url.endswith("/" + "b" * 40 + "?recursive=1")
+            return json.dumps(
+                dict(
+                    sha="b" * 40,
+                    truncated=False,
+                    tree=[
+                        dict(type="blob", mode="100644", path="one.py"),
+                        dict(type="blob", mode="100644", path=".ruff.toml"),
+                        dict(type="blob", mode="120000", path="secret.py"),
+                    ],
+                )
+            )
+        if "/branches/" in url:
+            return json.dumps(
+                dict(
+                    name="main",
+                    commit=dict(sha="a" * 40, commit=dict(tree=dict(sha="b" * 40))),
+                )
+            )
+        return json.dumps(
+            dict(
+                private=False,
+                visibility="public",
+                description=None,
+                id=45,
+                language="Python",
+                full_name="sample/public",
+                default_branch="main",
+                size=1,
+                updated_at="2026-01-01",
+            )
+        )
+
+    with patch.object(snapshots, "fetch", side_effect=payload) as fetch:
+        for h in (headers, guest, revoked):
+            assert (
+                client.post(switch, json={"enabled": False}, headers=h).status_code == 403
+            )
+        for h in (revoked, guest):
+            assert client.post(path, json=body, headers=h).status_code == 403
+        assert client.post(switch, json={"enabled": False}, headers=root).status_code == 200
+        assert client.post(path, json=body, headers=headers).status_code == 403
+        assert not client.get("/api/account", headers=headers).json()["public_imports"]
+        fetch.assert_not_called()
+        assert client.post(switch, json={"enabled": True}, headers=root).status_code == 200
+        res = client.post(path, json=body, headers=headers)
+        assert res.status_code == 201, res.text
+        row = res.json()
+        assert (
+            row["metadata_only"]
+            and row["latest"] is None
+            and row["slug"] == "sample/public"
+        )
+        assert row["info"]["details"]["discovery"] == dict(files=2, python=1)
+        owner = path + "/" + str(row["id"])
+        assert client.get(owner, headers=root).status_code == 404
+        assert client.get(owner, headers=headers).json()["metadata_only"]
+        assert client.get(path, headers=headers).json()[0]["metadata_only"]
+        for suffix in ("", "?repeat=1", "?independent=true"):
+            assert (
+                client.post(owner + "/scans" + suffix, headers=headers).status_code == 403
+            )
+        assert (
+            client.post(path, json={"url": "Sample/PUBLIC"}, headers=headers).status_code
+            == 409
+        )
+        assert client.post(path, json=body, headers=headers).status_code == 409
+        assert client.post(path, json=body, headers=headers).status_code == 429
+        assert (
+            client.post(
+                "/api/admin/policy",
+                headers=root,
+                json={"slug": "Sample/Public", "enabled": False},
+            ).status_code
+            == 200
+        )
+        assert client.get(owner, headers=headers).status_code == 404
+        assert client.post(path, json=body, headers=headers).status_code == 403
+        assert fetch.call_count == 3
+
+    # Simulate an operator closing admissions while GitHub was responding.
+    def close_during_fetch(*args, **kwargs):
+        assert client.post(switch, json={"enabled": False}, headers=root).status_code == 200
+        return "main", "c" * 40, dict(public_metadata=True, github_id="21")
+
+    with (
+        patch.object(demo, "user_limits", {}),
+        patch.object(snapshots, "github_head", side_effect=close_during_fetch),
+    ):
+        assert (
+            client.post(path, json={"url": "sample/race"}, headers=headers).status_code
+            == 403
+        )
+        assert client.post(switch, json={"enabled": True}, headers=root).status_code == 200
+        assert not any(
+            r["slug"] == "sample/race" for r in client.get(path, headers=headers).json()
+        )
+
+
 def check_scanning(client, headers, demo_headers, second):
     route = "/api/account"
     assert client.get("/api/scans/1", headers=headers).status_code == 404
@@ -297,7 +417,7 @@ def check_scanning(client, headers, demo_headers, second):
         ) as remote,
         patch.object(snapshots, "fetch", return_value=archive.getvalue()),
     ):
-        for value in ["https://github.com/unlisted/project", "https://localhost/a/b"]:
+        for value in ["https://github.com/sample/test", "https://localhost/a/b"]:
             assert client.post(path, json={"url": value}, headers=headers).status_code in (
                 403,
                 422,

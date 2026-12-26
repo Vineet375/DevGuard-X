@@ -204,3 +204,35 @@ def test_metadata_headers_and_limits(monkeypatch):
     assert set(snapshots.quota()) == {"remaining", "limit", "reset"}
     monkeypatch.setattr(snapshots, "RENDER", False)
     assert "Authorization" not in snapshots.github_headers(snapshots.QUOTA_URL)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"truncated": True},
+        {"sha": old},
+        {"tree": [{}]},
+        {"tree": [{}] * 4001},
+    ],
+)
+def test_metadata_counts_never_guess_zero(monkeypatch, overrides):
+    data = {"truncated": False, "sha": tip, "tree": [], **overrides}
+    monkeypatch.setattr(snapshots, "fetch", lambda _: json.dumps(data))
+    assert (
+        snapshots.tree_summary(
+            "https://api.github.com/repos/sample/widget", {"commit": {"tree": {"sha": tip}}}
+        )
+        is None
+    )
+
+
+def test_metadata_only_non_python(monkeypatch):
+    data = {
+        "truncated": False,
+        "sha": tip,
+        "tree": [dict(mode="100644", type="blob", path="package.json")],
+    }
+    monkeypatch.setattr(snapshots, "fetch", lambda _: json.dumps(data))
+    assert snapshots.tree_summary(
+        "https://api.github.com/repos/sample/widget", {"commit": {"tree": {"sha": tip}}}
+    ) == dict(files=1, python=0)

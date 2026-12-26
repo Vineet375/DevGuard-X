@@ -253,10 +253,28 @@ test("approved workspace, URL validation and sign-out", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("Use https://github.com");
   await page
     .getByLabel("GitHub URL")
-    .fill("https://github.com/unapproved/project");
+    .fill("https://github.com/unapproved/project.git");
+  await page.getByRole("button", { name: "Check eligibility" }).click();
+  await expect(
+    page.getByText(/Metadata only · Import for project/),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Import repository" }).click();
-  await expect(page.getByRole("alert")).toContainText("approved list");
+  await expect(
+    page.getByText("Metadata only · No scan performed"),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Regular files: 2 · Python files: 1/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Start scan|Scan saved/ }),
+  ).toHaveCount(0);
+  await page.goto("/repositories");
+  await expect(
+    page.getByText(/Imported · main .* Metadata only/),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Add repository" }).click();
   await page.getByLabel("GitHub URL").fill("example/review");
+  await page.getByText("Request a review for source analysis").click();
   await page.getByRole("button", { name: "Request approval" }).click();
   await expect(page.getByText(/example\/review · Pending/)).toBeVisible();
   await page.getByRole("button", { name: "Add repository" }).click();
@@ -440,6 +458,11 @@ test("access refresh follows admin approval, revocation and suspension", async (
   await check.click();
   await expect(page.getByText(/Access refreshed. Pending/)).toBeVisible();
   await admin.getByText("Access management").click();
+  await admin.getByRole("button", { name: "Disable public imports" }).click();
+  await admin.getByRole("button", { name: "Enable public imports" }).click();
+  await expect(
+    admin.getByRole("button", { name: "Disable public imports" }),
+  ).toBeVisible();
   const row = admin.locator(".identity").filter({ hasText: "000000000003" });
   await row.getByText("Approve scans").click();
   await expect(row.getByText("Revoke scans")).toBeVisible();
@@ -448,6 +471,7 @@ test("access refresh follows admin approval, revocation and suspension", async (
   await page.getByText(/Open repositories/).click();
   await page.getByRole("button", { name: "Add repository" }).click();
   await page.getByLabel("GitHub URL").fill("example/disposable");
+  await page.getByText("Request a review for source analysis").click();
   await page.getByRole("button", { name: "Request approval" }).click();
   await expect(page.getByText(/example\/disposable · Pending/)).toBeVisible();
   await admin.reload();

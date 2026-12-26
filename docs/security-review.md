@@ -31,3 +31,9 @@ Use the commands in the [README](../README.md). Regression sources include backe
 Production catalog inspection found 16 private tables, nine with RLS and zero direct browser-role SELECT grants. No DDL or privilege change. Account approval is limited to a new row following identity and live session validation. Editable metadata supplies display text only. Policy checks do not fetch user destinations. Per-account and global quotas still limit work. Shared-host resource contention, email delivery and stale external dependencies remain operational risks.
 
 The [workflow dispatch endpoint](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event) requires repository Actions write for fine-grained tokens. A repository-wide credential is broader than the intended worker. No credential requested or added. Automatic dispatch and unreviewed project execution remain disabled.
+
+## Prompt 10 scope decision
+
+The API worker shares process resources with the application. Its archive and tool safeguards do not establish independent isolation. The offline Actions worker has manual, administrator-only dispatch and an existing project-specific contract. Neither path satisfies automatic analysis for unreviewed projects. Use the authorized metadata-only fallback. No wider credentials, AI input, advisory access, registry requests or scanner permissions. The GitHub tree is discovery evidence only. Even a positive Python count conveys no score or finding.
+
+The new query admits a marked metadata record only to the importing workspace. A disabled policy hides it. Other models retain the scanner allowlist. Test with synthetic trees, an archive containing hostile inputs, an in-flight policy change and disposable accounts. No security tests against imported code.

@@ -67,3 +67,5 @@
 - [Live confirmation diagnosis](sessions/DGX-20261226-09.md#production-feedback) links the first rollout, [owner observations](prompts/DGX-20261226-09-steering.md) and [recovery guidance](../docs/authentication.md#when-the-email-was-confirmed-but-the-dashboard-did-not-open).
 
 - [Prompt 09 final checks](deployment/DGX-20261226-09/README.md) include two deployment revisions, a live developer scan and the [verification report](../docs/verification.md).
+
+- [DGX-20261227-10](sessions/DGX-20261227-10.md) · Public metadata imports. [Prompt](prompts/DGX-20261227-10.md), [production authorization](prompts/DGX-20261227-10-steering.md), [responses](responses/DGX-20261227-10.md) and [measurements](metrics/DGX-20261227-10.md).

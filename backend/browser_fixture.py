@@ -37,5 +37,30 @@ if __name__ == "__main__":
                 raise identity.reject()
             return subject, "fixture", "developer@example.invalid"
 
+        from app.services import snapshots
+
+        live_head = snapshots.github_head
+
+        def head(slug, *args, **kwargs):
+            if slug == "unapproved/project" and kwargs.get("discover"):
+                return (
+                    "main",
+                    "a" * 40,
+                    dict(
+                        public_metadata=True,
+                        github_id="19",
+                        language="Python",
+                        default_branch="main",
+                        description="Browser fixture",
+                        visibility="public",
+                        tip="a" * 40,
+                        updated="2026-01-01",
+                        refreshed="2026-01-01",
+                        discovery={"files": 2, "python": 1},
+                    ),
+                )
+            return live_head(slug, *args, **kwargs)
+
+        snapshots.github_head = head
         identity.verify = provider
         uvicorn.run(app, host="127.0.0.1", port=18000)

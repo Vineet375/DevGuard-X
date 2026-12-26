@@ -38,4 +38,8 @@ Production uses an opaque guest session header or a validated Supabase bearer to
 
 ## Eligibility check
 
-POST /api/eligibility with the signed-in session and a JSON url field containing a GitHub URL or owner/repository. The result reports Eligible, Already imported, Repository blocked or Review required. Only an existing visible import includes its repository ID. An eligible policy decision still requires GitHub verification on import and bounded Python selection during scanning. The endpoint allows twelve checks per developer per minute.
+POST /api/eligibility with the signed-in session and a JSON url field containing a GitHub URL or owner/repository. The result reports Eligible, Metadata only, Already imported, Repository blocked or Public imports disabled. Only an existing visible import includes its repository ID. An eligible policy decision still requires GitHub verification on import and bounded Python selection during scanning. The endpoint allows twelve checks per developer per minute.
+
+POST /api/repositories accepts the same url field, including a trailing .git. The server determines the scope. When metadata_only is true, info.details.discovery contains regular file and Python file counts or null when unavailable. No scan or report is created. POST /api/repositories/{id}/scans rejects unreviewed projects before revision lookup, including saved, repeat and independent requests. Public metadata admission stops at 32 workspace repositories. Existing per-minute limits remain three imports per developer and twenty globally.
+
+POST /api/admin/public-imports requires the administrator role and a strict boolean enabled. GET /api/account and GET /api/admin expose public_imports. POST /api/admin/policy can block a canonical slug before import. Enabling a project through policy grants reviewed scan access after server verification.

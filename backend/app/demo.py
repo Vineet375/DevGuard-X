@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from sqlalchemy import delete, func, select
 
 from . import access, core
-from .models import Repository, Scan
+from .models import Repository, RepositoryInfo, Scan
 
 
 class Budget:
@@ -59,10 +59,21 @@ def visible(db, model):
         return query
     scope = Repository.visitor == db.info["visitor"]
     if db.info.get("uid"):
+        name = func.lower(Repository.slug)
+        allowed = name.in_([slug.lower() for slug in access.names(db)])
+        # Only explicitly admitted metadata rows extend repository visibility.
+        # Scans, findings and reports always require current scanner permission.
+        if model is Repository:
+            allowed |= Repository.id.in_(
+                select(RepositoryInfo.repo_id).where(
+                    RepositoryInfo.details["public_metadata"].as_boolean().is_(True)
+                )
+            )
         scope &= (
             Repository.demo.is_(None)
             & Repository.url.is_not(None)
-            & Repository.slug.in_(access.names(db))
+            & allowed
+            & name.not_in(access.blocked(db))
         )
     else:
         scope &= Repository.demo.in_(("seeded", "improved")) & Repository.url.is_(None)

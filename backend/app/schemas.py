@@ -104,6 +104,7 @@ class Result(Summary):
 
 
 class Repo(Record):
+    metadata_only: bool = False
     info: Info | None
     slug: str
     owner: str

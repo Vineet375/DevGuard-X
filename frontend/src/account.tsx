@@ -44,6 +44,7 @@ type Member = {
   status: "approved" | "pending" | "revoked" | "suspended";
   email: string;
   verified: boolean;
+  public_imports?: boolean;
   repositories: string[];
   requests?: Proposal[];
 };
@@ -767,6 +768,7 @@ function Administration({ actor }: { actor: Member }) {
     requests?: (Proposal & { uid: string })[];
     audit?: { at: string; action: string }[];
     blocked?: string[];
+    public_imports?: boolean;
     states: Record<string, number>;
     pilot?: boolean;
     independent?: {
@@ -835,7 +837,7 @@ function Administration({ actor }: { actor: Member }) {
       <details className="panel prose">
         <summary>Repository controls and recent audit events</summary>
         <p>
-          Reviewed list only · 3 imports and 2 scan requests per developer per
+          Reviewed scans only · 3 imports and 2 scan requests per developer per
           minute. Independent dispatch stays manual.
         </p>
         <p>
@@ -958,6 +960,45 @@ function Administration({ actor }: { actor: Member }) {
           </button>
         </div>
       ))}
+      <h2>Public repository imports</h2>
+      <div className="panel prose">
+        <p>
+          Open public repository imports ·{" "}
+          {data.data.public_imports ? "Enabled" : "Disabled"}
+        </p>
+        <p>
+          Only metadata and file counts are available outside the reviewed list.
+          Disabling imports preserves saved records.
+        </p>
+        {typeof data.data.public_imports === "boolean" && (
+          <button
+            disabled={busy}
+            onClick={() =>
+              post("public-imports", { enabled: !data.data?.public_imports })
+            }
+          >
+            {data.data.public_imports ? "Disable" : "Enable"} public imports
+          </button>
+        )}
+        <form
+          className="identity"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void post("policy", {
+              slug: new FormData(e.currentTarget).get("slug"),
+              enabled: false,
+            });
+          }}
+        >
+          <input
+            required
+            name="slug"
+            aria-label="Block repository slug"
+            placeholder="owner/repository"
+          />
+          <button disabled={busy}>Block repository</button>
+        </form>
+      </div>
       <h2>Approved repositories</h2>
       <form
         className="identity"

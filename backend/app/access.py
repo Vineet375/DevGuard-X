@@ -3,10 +3,10 @@
 import os
 import re
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from . import core
-from .models import Account, Policy, Session
+from .models import Account, Audit, Policy, Session
 
 PROJECT = "Vineet375/DevGuard-X"
 DEFAULTS = ("pallets/markupsafe", PROJECT)
@@ -57,3 +57,29 @@ def permitted(visitor, slug):
     with Session() as db:
         user = db.get(Account, visitor[2:])
         return bool(user and user.approved and approved(slug, db))
+
+
+# The reserved audit target is neither a valid slug nor a user UUID.
+IMPORT_SETTING = "@public-imports"
+
+
+def imports_open(db):
+    latest = db.scalar(
+        select(Audit.action)
+        .where(Audit.target == IMPORT_SETTING)
+        .order_by(Audit.id.desc())
+        .limit(1)
+    )
+    return latest is None or latest == "public-imports:on"
+
+
+def blocked(db):
+    return select(func.lower(Policy.slug)).where(Policy.enabled.is_(False))
+
+
+def import_mode(db, slug):
+    if db.scalar(blocked(db).where(func.lower(Policy.slug) == slug.lower())):
+        return "Repository blocked"
+    if approved(slug, db):
+        return "Eligible"
+    return "Metadata only" if imports_open(db) else "Public imports disabled"

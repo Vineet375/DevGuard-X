@@ -232,8 +232,8 @@ export function Overview({
                     <h3>Run your first scan</h3>
                     {owner ? (
                       <p>
-                        Import an approved Python repository to inspect quality
-                        and coverage.
+                        Import public metadata or select a reviewed project to
+                        scan Python quality.
                       </p>
                     ) : (
                       <>

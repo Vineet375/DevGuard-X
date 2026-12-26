@@ -47,6 +47,9 @@ def get(db, model, id):
 
 def repo_view(db, repo):
     dto = s.Repo.model_validate(repo)
+    if db.info.get("uid") and not access.approved(repo.slug, db):
+        dto.metadata_only = True
+        return dto
     latest = db.scalar(
         select(Scan).where(Scan.repo_id == repo.id).order_by(Scan.id.desc()).limit(1)
     )
@@ -111,6 +114,11 @@ def permission(uid: str, body: accounts.Permission, db: DB):
     return accounts.permission(db, uid, body)
 
 
+@router.post("/admin/public-imports")
+def set_imports(body: accounts.ImportSetting, db: DB):
+    return accounts.set_imports(db, body)
+
+
 @router.post("/admin/policy")
 def policy(body: accounts.Rule, db: DB):
     return accounts.policy(db, body)
@@ -154,19 +162,22 @@ def import_repository(body: s.Import, db: Session) -> s.Repo:
     if db.info.get("uid"):
         identity.member(db, scan=True)
         if not body.url or body.demo:
-            raise HTTPException(403, "Use an approved public GitHub URL.")
+            raise HTTPException(403, "Use a public GitHub URL.")
     elif core.DEMO:
         if body.url is not None or not body.demo:
             raise HTTPException(403, "Public demo accepts only bundled examples.")
         demo.prepare_import(db)
     if (body.url is None) == (body.demo is None):
         raise HTTPException(422, "Provide one GitHub URL or one synthetic example.")
+    metadata_only = False
     try:
         slug = "synthetic/" + body.demo if body.demo else source.parse_url(body.url)
         if db.info.get("uid"):
-            slug = access.approved(slug, db)
-            if not slug:
-                raise HTTPException(403, "Choose a repository from the approved list.")
+            mode = access.import_mode(db, slug)
+            if mode not in ("Eligible", "Metadata only"):
+                raise HTTPException(403, mode + ". Choose a reviewed project.")
+            metadata_only = mode == "Metadata only"
+            slug = access.approved(slug, db) or slug
             if not demo.allowance(db.info["uid"], "import", 3) or not demo.imports.allow():
                 raise HTTPException(429, "Import limit reached. Retry in a minute.")
         if db.scalar(
@@ -177,7 +188,11 @@ def import_repository(body: s.Import, db: Session) -> s.Repo:
             branch, sha = "fixture", source.digest(source.fixture(body.demo))
         else:
             db.rollback()
-            branch, sha, details = source.github_head(slug)
+            branch, sha, details = (
+                source.github_head(slug, discover=True)
+                if metadata_only
+                else source.github_head(slug)
+            )
     except source.MetadataLimit as exc:
         raise HTTPException(503, str(exc)) from None
     except source.Invalid as exc:
@@ -189,9 +204,26 @@ def import_repository(body: s.Import, db: Session) -> s.Repo:
             502, "Unable to retrieve GitHub metadata. Check network and access."
         ) from None
     if db.info.get("uid"):
-        identity.member(db, scan=True)
-        if not access.approved(slug, db):
-            raise HTTPException(403, "Approval changed.")
+        with jobs.lock:
+            db.expire_all()
+            identity.member(db, scan=True)
+            if access.import_mode(db, slug) != mode:
+                raise HTTPException(403, "Repository policy changed. Retry import.")
+            owned = select(Repository.id).where(Repository.visitor == db.info["visitor"])
+            if db.scalar(owned.where(func.lower(Repository.slug) == slug.lower())):
+                raise HTTPException(409, "This repository is already imported.")
+            if (
+                metadata_only
+                and db.scalar(select(func.count()).select_from(owned.subquery())) >= 32
+            ):
+                raise HTTPException(
+                    429, "Workspace capacity reached for public metadata imports."
+                )
+            return save_import(db, body, slug, branch, sha, details)
+    return save_import(db, body, slug, branch, sha, None if body.demo else details)
+
+
+def save_import(db, body, slug, branch, sha, details):
     owner, name = slug.split("/")
     repo = Repository(
         slug=slug,
@@ -222,8 +254,10 @@ def repositories(db: DB) -> list[s.Repo]:
     query = select(Scan).where(Scan.id.in_(ids)).options(selectinload(Scan.release))
     latest = {scan.repo_id: s.Summary.model_validate(scan) for scan in db.scalars(query)}
     items = []
+    approved = {n.lower() for n in access.names(db)} if db.info.get("uid") else None
     for repo in repos:
         dto = s.Repo.model_validate(repo)
+        dto.metadata_only = approved is not None and repo.slug.lower() not in approved
         dto.latest = latest.get(repo.id)
         items.append(dto)
     return items
@@ -259,6 +293,10 @@ def start(
     independent: bool = False,
 ) -> s.Summary:
     repo = get(db, Repository, id)
+    if db.info.get("uid") and not access.approved(repo.slug, db):
+        raise HTTPException(
+            403, "Metadata only. Source analysis requires a reviewed repository."
+        )
     check_idle(db, id)
     if independent:
         identity.member(db, admin=True, scan=True)

@@ -86,6 +86,10 @@ def fetch(url, limit=512000):
                 utc = datetime.fromtimestamp(int(reset), UTC)
                 retry = f"Retry after {utc:%d %b %Y %H:%M:%S} UTC."
             raise MetadataLimit("GitHub metadata quota exhausted. " + retry)
+        if res.status_code == 404 and url.startswith("https://api.github.com/repos/"):
+            raise Invalid(
+                "GitHub returned HTTP 404. Repository or revision is private, missing or inaccessible."
+            )
         if (
             res.status_code != 200
             or res.headers.get("content-encoding", "identity") != "identity"
@@ -119,7 +123,7 @@ def validate_branch(branch):
     return branch
 
 
-def github_head(slug, revision=None):
+def github_head(slug, revision=None, *, discover=False):
     if parse_url("https://github.com/" + slug) != slug:
         raise Invalid("Invalid repository.")
     requested = revision and revision.branch
@@ -159,6 +163,11 @@ def github_head(slug, revision=None):
         branch,
         commit or tip,
         dict(
+            **(
+                dict(public_metadata=True, discovery=tree_summary(base, result["commit"]))
+                if discover
+                else {}
+            ),
             github_id=str(meta["id"]),
             description=(meta["description"] or "")[:350],
             language=meta["language"],
@@ -169,6 +178,39 @@ def github_head(slug, revision=None):
             refreshed=now(),
         ),
     )
+
+
+def tree_summary(base, commit):
+    """Count regular file names only. Never dereference a path or returned URL."""
+    try:
+        root = commit["commit"]["tree"]["sha"]
+        if not isinstance(root, str) or not re.fullmatch("[0-9a-f]{40}", root):
+            return None
+        data = json.loads(fetch(f"{base}/git/trees/{root}?recursive=1"))
+        entries = data["tree"]
+        if (
+            data["sha"] != root
+            or data["truncated"] is not False
+            or not isinstance(entries, list)
+            or len(entries) > 4000
+        ):
+            return None
+        files = python = 0
+        for entry in entries:
+            if entry["mode"] in ("040000", "120000", "160000"):
+                continue
+            if (
+                entry["type"] != "blob"
+                or entry["mode"] not in ("100644", "100755")
+                or not isinstance(entry["path"], str)
+            ):
+                return None
+            files += 1
+            python += entry["path"].endswith(".py")
+        return dict(files=files, python=python)
+    except (Invalid, httpx.HTTPError, KeyError, TypeError, ValueError, RecursionError):
+        # A quota, incomplete response or transfer limit is not evidence of zero.
+        return None
 
 
 def fixture(name):

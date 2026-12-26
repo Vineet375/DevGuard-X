@@ -91,7 +91,7 @@ export function Repositories({
       </Heading>
       {owner && (
         <section className="panel prose">
-          <h3>Approved for import</h3>
+          <h3>Reviewed for source analysis</h3>
           <p>
             {approved
               .filter(
@@ -130,7 +130,11 @@ export function Repositories({
                 <p>
                   {owner && "Imported · "}
                   {r.branch} · {r.sha.slice(0, 8)} ·{" "}
-                  {r.latest ? date(r.latest.started) : "Never scanned"}
+                  {r.metadata_only
+                    ? "Metadata only"
+                    : r.latest
+                      ? date(r.latest.started)
+                      : "Never scanned"}
                 </p>
               </div>
               {r.latest?.release && (
@@ -144,21 +148,27 @@ export function Repositories({
                       : "Not scored"}
                 </span>
               )}
-              <Badge value={r.latest?.release?.status || r.latest?.status} />
-              <button
-                disabled={!!r.latest && active(r.latest)}
-                onClick={() =>
-                  start(
-                    r.id,
-                    undefined,
-                    undefined,
-                    r.demo ? undefined : { branch: r.branch },
-                  )
-                }
-              >
-                <Play />
-                Start scan
-              </button>
+              {!r.metadata_only && (
+                <>
+                  <Badge
+                    value={r.latest?.release?.status || r.latest?.status}
+                  />
+                  <button
+                    disabled={!!r.latest && active(r.latest)}
+                    onClick={() =>
+                      start(
+                        r.id,
+                        undefined,
+                        undefined,
+                        r.demo ? undefined : { branch: r.branch },
+                      )
+                    }
+                  >
+                    <Play />
+                    Start scan
+                  </button>
+                </>
+              )}
               {!restricted && !owner && (
                 <button
                   aria-label={"Delete " + r.slug}
@@ -212,10 +222,12 @@ export function Repository({
         sub={
           r.demo
             ? "Synthetic example · SHA-256 content digest"
-            : "Public GitHub · Python source and declared dependencies"
+            : r.metadata_only
+              ? "Public GitHub · Metadata only"
+              : "Public GitHub · Python source and declared dependencies"
         }
       >
-        {!r.demo && profiles && (
+        {!r.demo && !r.metadata_only && profiles && (
           <label>
             Source profile{" "}
             <select
@@ -229,23 +241,28 @@ export function Repository({
             </select>
           </label>
         )}
-        <button
-          className="primary"
-          disabled={invalid || (!!r.latest && active(r.latest))}
-          onClick={() =>
-            start(
-              r.id,
-              undefined,
-              !r.demo && profiles ? profile : undefined,
-              r.demo
-                ? undefined
-                : { branch: branch || undefined, commit: commit || undefined },
-            )
-          }
-        >
-          <Play />
-          Start scan
-        </button>
+        {!r.metadata_only && (
+          <button
+            className="primary"
+            disabled={invalid || (!!r.latest && active(r.latest))}
+            onClick={() =>
+              start(
+                r.id,
+                undefined,
+                !r.demo && profiles ? profile : undefined,
+                r.demo
+                  ? undefined
+                  : {
+                      branch: branch || undefined,
+                      commit: commit || undefined,
+                    },
+              )
+            }
+          >
+            <Play />
+            Start scan
+          </button>
+        )}
       </Heading>
       <div className="panel info">
         <code>
@@ -278,80 +295,105 @@ export function Repository({
           ) : (
             <p>Start a new scan to refresh GitHub metadata.</p>
           )}
-          <div className="actions">
-            <button
-              disabled={!!r.latest && active(r.latest)}
-              onClick={() =>
-                start(r.id, undefined, profile, {
-                  saved: true,
-                  branch: r.branch,
-                  commit: r.sha,
-                })
-              }
-            >
-              Scan saved {r.branch} · {r.sha.slice(0, 8)}
-            </button>
-            <span>
-              Uses the stored revision and selected profile without refreshing
-              GitHub metadata.
-            </span>
-          </div>
-          <div className="revision">
-            <label>
-              Branch
-              <input
-                value={branch}
-                placeholder={meta?.default_branch || "Default branch"}
-                maxLength={250}
-                onChange={(e) => setBranch(e.target.value.trim())}
-              />
-            </label>
-            <label>
-              Commit SHA (optional)
-              <input
-                value={commit}
-                placeholder="Latest on this branch"
-                maxLength={40}
-                onChange={(e) => setCommit(e.target.value.trim().toLowerCase())}
-              />
-            </label>
-          </div>
-          {independent && r.slug.toLowerCase() === "pallets/markupsafe" && (
-            <div className="actions">
-              <button
-                disabled={invalid || !!(r.latest && active(r.latest))}
-                onClick={() =>
-                  start(
-                    r.id,
-                    undefined,
-                    profile,
-                    {
-                      branch: branch || undefined,
-                      commit: commit || undefined,
-                    },
-                    true,
-                  )
-                }
-              >
-                Queue independent scan
-              </button>
-              <span>
-                Administrator pilot · Requires manual GitHub dispatch within 15
-                minutes. Uses the branch and commit above.
-              </span>
-            </div>
-          )}
-          {invalid ? (
-            <p role="alert">Enter the full 40-character hexadecimal SHA.</p>
+          {r.metadata_only ? (
+            <section className="pending">
+              <h3>Metadata only · No scan performed</h3>
+              <p>
+                {meta?.discovery
+                  ? `Regular files: ${meta.discovery.files} · Python files: ${meta.discovery.python} · Counts from GitHub at this revision.`
+                  : "File counts unavailable. The GitHub tree could not be verified within the transfer and entry limits."}
+              </p>
+              <p>
+                {meta?.discovery?.python === 0
+                  ? "No .py files were found. Quality scans support Python only."
+                  : "Source analysis is unavailable for this unreviewed project. The shared worker accepts reviewed repositories only."}
+              </p>
+              <p>
+                This import does not download source or generate findings,
+                scores or a release report. You can request a source review from
+                Add repository.
+              </p>
+            </section>
           ) : (
-            <p>
-              Leave both fields empty to scan the current default branch.
-              Earlier commits must belong to the selected branch.
-            </p>
+            <>
+              <div className="actions">
+                <button
+                  disabled={!!r.latest && active(r.latest)}
+                  onClick={() =>
+                    start(r.id, undefined, profile, {
+                      saved: true,
+                      branch: r.branch,
+                      commit: r.sha,
+                    })
+                  }
+                >
+                  Scan saved {r.branch} · {r.sha.slice(0, 8)}
+                </button>
+                <span>
+                  Uses the stored revision and selected profile without
+                  refreshing GitHub metadata.
+                </span>
+              </div>
+              <div className="revision">
+                <label>
+                  Branch
+                  <input
+                    value={branch}
+                    placeholder={meta?.default_branch || "Default branch"}
+                    maxLength={250}
+                    onChange={(e) => setBranch(e.target.value.trim())}
+                  />
+                </label>
+                <label>
+                  Commit SHA (optional)
+                  <input
+                    value={commit}
+                    placeholder="Latest on this branch"
+                    maxLength={40}
+                    onChange={(e) =>
+                      setCommit(e.target.value.trim().toLowerCase())
+                    }
+                  />
+                </label>
+              </div>
+              {independent && r.slug.toLowerCase() === "pallets/markupsafe" && (
+                <div className="actions">
+                  <button
+                    disabled={invalid || !!(r.latest && active(r.latest))}
+                    onClick={() =>
+                      start(
+                        r.id,
+                        undefined,
+                        profile,
+                        {
+                          branch: branch || undefined,
+                          commit: commit || undefined,
+                        },
+                        true,
+                      )
+                    }
+                  >
+                    Queue independent scan
+                  </button>
+                  <span>
+                    Administrator pilot · Requires manual GitHub dispatch within
+                    15 minutes. Uses the branch and commit above.
+                  </span>
+                </div>
+              )}
+              {invalid ? (
+                <p role="alert">Enter the full 40-character hexadecimal SHA.</p>
+              ) : (
+                <p>
+                  Leave both fields empty to scan the current default branch.
+                  Earlier commits must belong to the selected branch.
+                </p>
+              )}
+            </>
           )}
         </section>
       )}
-      {!r.demo && profiles && (
+      {!r.demo && !r.metadata_only && profiles && (
         <p className="footnote">
           Full includes every eligible Python file. Application excludes the
           top-level demo folder and test paths. Test files include test folders
@@ -368,7 +410,7 @@ export function Repository({
           {r.latest.finished && <Findings key={r.latest.id} id={r.latest.id} />}
         </>
       )}
-      <HistoryPage repo={id} key={r.latest?.status} />
+      {!r.metadata_only && <HistoryPage repo={id} key={r.latest?.status} />}
     </>
   );
 }

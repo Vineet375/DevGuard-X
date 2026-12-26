@@ -24,3 +24,5 @@ DGX-20261223-05A · Codex, GPT-6 family. [Runtime and timing limits](metrics/DGX
 - DGX-20261225-08 · Codex, GPT-6 family. [Available measurements and missing settings](metrics/DGX-20261225-08.md). No new provider call.
 
 - DGX-20261226-09 · [Available measurements](metrics/DGX-20261226-09.md). Exact settings unavailable.
+
+- DGX-20261227-10 · Codex GPT-6 family. [Measurement limits](metrics/DGX-20261227-10.md). No external model used for imports.

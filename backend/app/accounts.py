@@ -34,6 +34,26 @@ class Permission(Change):
     suspended: StrictBool = False
 
 
+class ImportSetting(Change):
+    enabled: StrictBool
+
+
+def set_imports(db, body):
+    with lock:
+        db.expire_all()
+        actor = member(db, admin=True)
+        state = "on" if body.enabled else "off"
+        db.add(
+            Audit(
+                actor=actor.uid,
+                target=access.IMPORT_SETTING,
+                action="public-imports:" + state,
+            )
+        )
+        db.commit()
+        return dict(public_imports=body.enabled)
+
+
 class Rule(Change):
     slug: str = Field(max_length=140)
     enabled: StrictBool
@@ -61,6 +81,7 @@ def workspace(db):
         email=db.info["email"],
         verified=True,
         requests=requests_for(db) if user.approved else [],
+        public_imports=access.imports_open(db),
         repositories=access.names(db) if user.approved else [],
     )
 
@@ -90,6 +111,7 @@ def overview(db):
         db.scalars(select(Audit.target).where(Audit.action == "verified-workspace"))
     )
     return dict(
+        public_imports=access.imports_open(db),
         audit=[dict(at=e.created, action=e.action) for e in events],
         blocked=list(db.scalars(select(Policy.slug).where(Policy.enabled.is_(False)))),
         users=[
@@ -195,8 +217,6 @@ def apply_rule(db, actor, slug, enabled):
         raise HTTPException(409, "Repository policy is at capacity.")
     row = db.scalar(select(Policy).where(func.lower(Policy.slug) == slug.lower()))
     if not row:
-        if not current and not enabled:
-            raise HTTPException(404, "Unknown repository.")
         row = Policy(slug=current or slug)
         db.add(row)
     row.enabled = enabled
@@ -249,22 +269,17 @@ def eligibility(db, body):
         slug = snapshots.parse_url(body.url)
     except snapshots.Invalid as exc:
         raise HTTPException(422, str(exc)) from None
-    allowed = access.approved(slug, db)
-    if allowed:
-        existing = db.scalar(
-            demo.visible(db, Repository).where(func.lower(Repository.slug) == slug.lower())
-        )
-        return dict(
-            status="Already imported" if existing else "Eligible",
-            slug=allowed,
-            repository=existing.id if existing else None,
-        )
-    blocked = db.scalar(
-        select(Policy).where(
-            func.lower(Policy.slug) == slug.lower(), Policy.enabled.is_(False)
-        )
+    mode = access.import_mode(db, slug)
+    if mode in ("Repository blocked", "Public imports disabled"):
+        return dict(status=mode)
+    existing = db.scalar(
+        demo.visible(db, Repository).where(func.lower(Repository.slug) == slug.lower())
     )
-    return dict(status="Repository blocked" if blocked else "Review required")
+    return dict(
+        status="Already imported" if existing else mode,
+        slug=access.approved(slug, db) or slug,
+        repository=existing.id if existing else None,
+    )
 
 
 def propose(db, body):

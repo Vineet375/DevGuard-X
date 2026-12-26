@@ -470,37 +470,18 @@ function App() {
             </h1>
             {!restricted && (
               <>
-                <p>
-                  Enter a public GitHub repository with Python source. Select a
-                  branch or commit after import. Scans include at most 400
-                  Python files. Imported code receives Ruff checks and
-                  dependency inventory. Bandit runs only on bundled examples.
-                  {health.data?.profiles &&
-                    " PyPI checks are limited to DevGuard X's own backend lock."}
-                </p>
-                {owner && (
-                  <div className="quickImport">
-                    <strong>Reviewed projects · import directly</strong>
-                    {approved.map((slug) => (
-                      <button
-                        key={slug}
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          action(async () => {
-                            const repo = await api<Repo>(
-                              "/repositories",
-                              "POST",
-                              { url: slug },
-                            );
-                            go("/repositories/" + repo.id);
-                          })
-                        }
-                      >
-                        Import {slug}
-                      </button>
-                    ))}
-                  </div>
+                {owner ? (
+                  <p>
+                    {session.user?.public_imports
+                      ? "Import a public GitHub project to see its revision, language and available file counts. Reviewed projects also support Python quality scans and dependency inventory."
+                      : "Public metadata imports are disabled. Choose a reviewed repository for Python quality scans."}
+                  </p>
+                ) : (
+                  <p>
+                    Import a public GitHub repository with Python source. Select
+                    a branch or commit after import. Scans include at most 400
+                    Python files.
+                  </p>
                 )}
                 <form
                   onSubmit={(e) => {
@@ -540,7 +521,9 @@ function App() {
                                   ? " · Open it in Repositories."
                                   : result.status === "Repository blocked"
                                     ? " · Choose another project."
-                                    : " · Request a review or choose a listed project."),
+                                    : result.status === "Metadata only"
+                                      ? " · Import for project details and file counts. Source analysis is unavailable."
+                                      : " · Choose a reviewed project."),
                           );
                         })
                         .catch((e) => {
@@ -582,28 +565,54 @@ function App() {
                       placeholder="https://github.com/owner/repository"
                     />
                   </label>
+                  <button disabled={busy} className="primary">
+                    <Plus />
+                    {busy ? "Please wait…" : "Import repository"}
+                  </button>
                   {owner && (
                     <button value="check" disabled={busy}>
                       Check eligibility
                     </button>
                   )}
                   {eligibility && <p role="status">{eligibility}</p>}
-                  <button disabled={busy} className="primary">
-                    <Plus />
-                    {busy ? "Importing..." : "Import repository"}
-                  </button>
                   {owner && (
-                    <>
+                    <details>
+                      <summary>Request a review for source analysis</summary>
                       <p>
-                        Other public projects need a safety review before they
-                        can use this shared worker.
+                        Only reviewed repositories can run on the shared worker.
+                        Bandit is limited to bundled examples. Imported advisory
+                        checks cover only the DevGuard X backend lock.
                       </p>
                       <button value="request" disabled={busy}>
                         Request approval
                       </button>
-                    </>
+                    </details>
                   )}
                 </form>
+                {owner && (
+                  <div className="quickImport">
+                    <strong>Reviewed projects · import directly</strong>
+                    {approved.map((slug) => (
+                      <button
+                        key={slug}
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          action(async () => {
+                            const repo = await api<Repo>(
+                              "/repositories",
+                              "POST",
+                              { url: slug },
+                            );
+                            go("/repositories/" + repo.id);
+                          })
+                        }
+                      >
+                        Import {slug}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {session.user?.admin && (
                   <>
                     <button disabled={busy} type="button" onClick={checkQuota}>

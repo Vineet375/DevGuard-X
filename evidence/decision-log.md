@@ -23,3 +23,5 @@ DGX-20261223-05A · Retained public Playwright screenshots and selected scan fie
 - DGX-20261226-09 · Owner reported misleading code entry and approval delays. Use link verification and atomic approval for new identities only. Preserve historical restrictions. Review required outside curated list because worker isolation remains insufficient. Retain findings and explain unavailable scores.
 
 - DGX-20261226-09 · The owner received a confirmation but saw an expired-link message. A provider confirmation did not yield a browser sign-in. Prioritize password sign-in on failed exchange. Keep verification required and avoid revealing account existence. Do not infer the cause from aggregate logs.
+
+- DGX-20261227-10 · A developer encountered “Review required” for Startup_Sphere. Admit public metadata and count regular files at the branch tree, with separate approval for source analysis. Rejected running unreviewed input in the API process or calling a manual workflow automatic.
